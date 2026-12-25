@@ -1,0 +1,352 @@
+/* Menus. The shared look (labels, buttons, boxes, stamps, switches) is in base.css; this file arranges it.
+   The arena keeps moving underneath, so: no blur, no veils, and only transform and opacity ever animate.
+   Upright phones come first. Low windows (a phone on its side) and wide ones (PC, tablet) follow at the end. */
+
+#screens > .screen { position: absolute; inset: 0; pointer-events: none;
+  padding: calc(var(--top) + 14px) calc(var(--right) + 14px) calc(max(var(--bottom), var(--keyboard, 0px)) + 18px) calc(var(--left) + 14px); }
+#screens > .screen > * { pointer-events: auto; }
+#screens.calm * { animation: none !important; }
+.screen.under { visibility: hidden; } /* waiting beneath a sheet */
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.btn.tall { flex-direction: column; gap: 1px; padding: 7px 6px 10px; }
+.btn small { font-size: 14px; font-weight: 600; line-height: 1.15; color: inherit; }
+.portrait { position: relative; flex: none; display: inline-block; width: 40px; height: 40px; border-radius: 50%; overflow: hidden;
+  background: var(--c, var(--kraft)); box-shadow: inset 0 0 0 2px var(--ink); }
+.portrait.drawn { background: linear-gradient(rgb(255 255 255 / .62) 0 0), var(--c); } /* the plain colour stands in for the picture until it is drawn; behind it a tint */
+.portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.portrait.big { width: min(132px, 36.6vw); height: auto; aspect-ratio: 1; border-radius: 10px; }
+
+/* --- title: one big shipping label, and the buttons where the thumbs are ------------------------------- */
+.title { display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 12px; --label: min(100%, 430px, 62vh); }
+.parcel { position: relative; width: var(--label); transform: rotate(-1.6deg); animation: slap .22s ease-out; }
+.logo { position: relative; padding: 10px 12px 2px !important; }
+.logo svg { display: block; width: 100%; overflow: visible; }
+.logo svg + svg { position: absolute; left: 12px; top: 10px; width: calc(100% - 24px); }
+.logo .tick { transform-origin: 40.4% 31.3%; animation: tick 1.05s ease-out infinite; }
+.logo .fizz { left: calc(12px + (100% - 24px) * .688); top: calc(10px + (100% - 24px) * .013); width: calc((100% - 24px) * .142); animation: fizz .54s steps(1) infinite; }
+.screen dt { font-size: 14px; font-weight: 600; line-height: 1.2; color: var(--ink-soft); }
+.address { padding: 7px 14px 9px !important; font-weight: 700; }
+.address > div { display: flex; align-items: baseline; gap: 8px; }
+.screen .address dt { width: 32px; flex: none; }
+.address dd { font-size: 25px; line-height: 1.14; overflow-wrap: anywhere; }
+.facts { display: grid; grid-template-columns: 1.7fr 1fr 1fr; padding: 0 !important; font-weight: 700; }
+.facts > div { padding: 5px 6px 7px 14px; }
+.facts > div + div { border-left: 3px solid var(--ink); padding-left: 10px; }
+.facts dd { font-size: min(18px, 5vw); line-height: 1.15; white-space: nowrap; }
+.parcel > .stamp { position: absolute; right: 10px; bottom: 91px; padding: 4px 10px 5px; font-size: 26px; transform: rotate(-7deg); animation: thump .2s .3s ease-in backwards; }
+.menu { width: var(--label); min-width: min(100%, 330px); display: grid; gap: 14px; }
+.menu .big { min-height: 84px; font-size: 38px; }
+.menu .blue { min-height: 58px; }
+.trio { display: grid; grid-template-columns: 1fr auto 52px; gap: 10px; }
+.trio .btn { font-size: 18px; padding: 6px 12px 8px; }
+.trio .icon { padding: 0; }
+.menu .me { justify-content: flex-start; padding: 4px 8px 6px 7px; gap: 8px; text-align: left; line-height: 1; }
+.menu .name { overflow-wrap: anywhere; }
+.invited .title:not(.invite) .menu { visibility: hidden; } /* a friend's link: do not offer Play before the invitation is up */
+
+/* An invitation is the same label, addressed to you. */
+.invite .facts { grid-template-columns: 1.4fr 1fr; }
+.invite .address dd { flex: 1; }
+.invite .address > div + div { align-items: center; margin-top: 4px; }
+.invite .address input { min-height: 44px; padding: 2px 10px 4px; font-size: 25px; }
+.invite .menu .two .btn { font-size: 18px; padding: 6px 10px 8px; }
+.invite .status { justify-self: center; padding: 8px 14px 9px; background: var(--paper); border-radius: 6px; text-align: center; color: var(--ink); }
+
+/* --- sheets: a carton with a strip of tape across the flaps ------------------------------------------------ */
+.sheet, .ask { display: grid; grid-template-rows: minmax(0, 1fr); justify-items: center; align-items: end; }
+.sheet > .box, .ask > .box { animation: lift .16s ease-out; }
+.sheet > .box, .ask > .box, .crew { box-shadow: 0 0 0 3px var(--kraft-deep), inset 0 -6px 0 #c79f68, 0 10px 0 rgb(12 26 40 / .4); } /* a darker edge: the floor below is cardboard too */
+.sheet > .box::before, .ask > .box::before, .crew::before { content: ""; position: absolute; z-index: 1; left: 50%; top: -9px; width: 96px; height: 21px; margin-left: -48px; background: #b98f57;
+  clip-path: polygon(0 0, 4% 20%, 0 40%, 4% 60%, 0 80%, 4% 100%, 96% 100%, 100% 80%, 96% 60%, 100% 40%, 96% 20%, 100% 0); transform: rotate(-1.5deg); }
+.sheet > .box { width: min(100%, 440px); max-height: calc(100% - 9px); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: 0; }
+.sheet header { display: flex; align-items: center; justify-content: space-between; padding: 12px 6px 2px 16px; }
+.sheet footer { padding: 6px 16px 22px; }
+.sheet .scroll { padding: 4px 16px 20px; }
+.close { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 8px; }
+.close svg { width: 26px; height: 26px; }
+.sheet h3 { margin-bottom: 6px; }
+.sheet section + section { margin-top: 18px; }
+.s-settings .scroll { display: grid; grid-auto-rows: max-content; gap: 18px; }
+.s-settings section + section { margin-top: 0; }
+.s-settings.mid .solo { order: 1; } /* in the middle of a match the sound switch comes first */
+.row { padding: 4px 0; }
+.row > span { flex: 1; }
+.row > b { flex: none; }
+.row b, .row small { display: block; }
+.row small { font-size: 14px; line-height: 1.2; }
+.row + .row { border-top: 2px solid #c79f68; }
+.row .seg { flex: 0 1 264px; }
+.row .seg button { padding: 0 2px; }
+.ask > .box { width: min(100%, 380px); padding: 24px 18px 22px; display: grid; gap: 14px; justify-items: center; text-align: center; }
+.ask .two { width: 100%; }
+
+/* --- arenas as floor plans -------------------------------------------------------------------------------- */
+section > .arenas { margin-top: 6px; }
+.arenas { display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 8px; }
+.arenas button { display: grid; grid-template-rows: 62px 1fr; justify-items: center; align-items: center; gap: 4px; padding: 7px 3px 6px; border-radius: 7px; background: var(--paper-dark); font-size: 14px; font-weight: 700; line-height: 1.05; color: var(--ink-soft); }
+.arenas button[aria-pressed="true"] { background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 3px var(--ink); }
+.plan { display: block; max-width: 100%; height: 62px; border-radius: 2px; }
+.plan.any { display: grid; place-items: center; width: 48px; background: var(--kraft-light); color: var(--ink); font: 900 38px/1 var(--stencil); }
+
+/* --- who: a staff pass ------------------------------------------------------------------------------------- */
+.pass { display: flex; align-items: center; gap: 14px; padding: 10px; background: var(--paper); border: 3px solid var(--ink); border-radius: 8px; }
+.pass > div { flex: 1; display: grid; gap: 4px; }
+.pass label { font-size: 15px; color: var(--ink-soft); }
+.pass input[type="text"] { padding: 8px 9px; }
+.picks { display: grid; gap: 16px; margin-top: 16px; }
+.swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.swatch { height: 44px; border-radius: 8px; box-shadow: inset 0 0 0 3px var(--ink); }
+.swatch[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 7px var(--paper), 0 0 0 3px var(--ink); }
+.swatch[disabled] { opacity: .35; }
+.hats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.hat { display: grid; justify-items: center; gap: 2px; padding: 5px 0 5px; border-radius: 8px; background: var(--paper-dark); }
+.hat .portrait { width: 48px; height: 48px; box-shadow: none; border-radius: 6px; }
+.hat .portrait.drawn { background: none; }
+.hat small { font-size: 13px; line-height: 1.1; font-weight: 700; }
+.hat[aria-pressed="true"] { background: var(--paper); box-shadow: inset 0 0 0 3px var(--ink); }
+.hat[aria-pressed="true"] small { color: var(--ink); }
+
+/* --- how to play --------------------------------------------------------------------------------------------- */
+.rules, .tricks { display: grid; gap: 8px; }
+.rules { grid-template-columns: 1fr 1fr; }
+.tricks { grid-template-columns: repeat(3, 1fr); margin-top: 8px; }
+.s-help figure { background: var(--paper); border-radius: 6px; padding: 7px 6px 8px; box-shadow: inset 0 0 0 2px var(--ink); overflow: hidden; }
+.s-help figure svg { display: block; width: 100%; overflow: visible; }
+.s-help figcaption { font-weight: 700; font-size: 14px; line-height: 1.15; text-align: center; text-wrap: balance; margin-top: 5px; }
+.s-help .rules figcaption { font-size: 16px; }
+.thumbs { display: grid; grid-template-columns: 4fr 5fr; gap: 8px; margin-top: 12px; font-size: 15px; line-height: 1.2; }
+.thumbs p { display: flex; align-items: center; gap: 7px; }
+.thumbs svg { width: 44px; flex: none; }
+.thumbs b { display: block; }
+.keys { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; }
+.keys > div { display: flex; align-items: center; gap: 6px; }
+.screen .keys dt { font-size: 15px; color: var(--ink); }
+.s-help kbd { display: inline-block; min-width: 26px; padding: 2px 6px 3px; margin-right: 2px; border-radius: 5px; background: var(--paper); box-shadow: inset 0 0 0 2px var(--ink), 0 2px 0 var(--ink); font: 700 15px/1.3 var(--ui); text-align: center; }
+
+/* --- friends ---------------------------------------------------------------------------------------------------- */
+.parties { display: grid; gap: 8px; }
+.parties button { width: 100%; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px 6px 14px; background: var(--paper); border-radius: 7px; box-shadow: 0 3px 0 #b9ac90; text-align: left; }
+.parties b, .parties small { display: block; line-height: 1.2; overflow-wrap: anywhere; }
+.parties .go { flex: none; padding: 9px 16px 11px; border-radius: 6px; background: var(--blue); color: #fff; font-weight: 700; }
+.parties button[disabled] .go { background: none; color: var(--ink-soft); }
+.empty { display: grid; place-items: center; min-height: 56px; border: 2px dashed var(--kraft-deep); border-radius: 7px; }
+.waiting { display: grid; justify-items: center; gap: 12px; padding: 14px 0 22px; text-align: center; }
+.waiting .stamp { font-size: 34px; margin-bottom: 6px; }
+.belt { position: relative; width: 180px; height: 62px; overflow: hidden; border-bottom: 10px solid #3a3a42; border-radius: 0 0 5px 5px; }
+.belt svg { position: absolute; left: 0; bottom: -4px; width: 54px; animation: ride 1.5s linear infinite; }
+
+/* --- lobby -------------------------------------------------------------------------------------------------------- */
+.lobby, .results { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.lobby > *, .results > * { width: min(100%, 460px); }
+.ticket > div { padding: 12px 14px; display: grid; align-content: center; gap: 8px; }
+.ticket span { display: block; font-size: 14px; color: var(--ink-soft); }
+.ticket .btn { min-height: 56px; font-size: 22px; width: 100%; }
+.ticket .link { justify-self: center; min-height: 34px; }
+.called input { min-height: 46px; margin-top: 3px; padding-block: 5px; }
+.ticket .small { font-size: 14px; line-height: 1.2; }
+.ticket .url { font-size: 16px; min-height: 40px; }
+.ticket .share { grid-template-columns: minmax(0, 1fr) auto; }
+.ticket .share > * { grid-column: 1 / -1; }
+.ticket .share > .btn:not([hidden]), .ticket .share > claude-share { grid-column: 1; }
+.ticket .share > .btn.scan:not([hidden]) { grid-column: 2; width: 56px; min-height: 56px; padding: 0; border: 3px solid var(--ink); border-radius: 6px; background: var(--paper); box-shadow: none; }
+.qr { display: block; width: 100%; fill: var(--ink); shape-rendering: crispEdges; }
+.poster { display: none; }
+.s-scan .scroll { text-align: center; }
+.s-scan .big-code { width: min(100%, 300px); margin: 0 auto 10px; border: 3px solid var(--ink); border-radius: 6px; background: var(--paper); overflow: hidden; }
+claude-share { display: block; }
+.crew { padding: 0; flex: 0 1 auto; min-height: 120px; display: grid; grid-template-rows: minmax(0, 1fr); }
+.crew .scroll { padding: 18px 14px 16px; }
+.people { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.people li { position: relative; display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 4px 8px 4px 5px; background: var(--paper); border-radius: 7px; }
+.people li.mine { box-shadow: inset 0 0 0 3px var(--ink); }
+.change { position: absolute; inset: 0; border-radius: 7px; }
+.change svg { position: absolute; left: 30px; bottom: 5px; width: 20px; }
+.people li.off .portrait, .people li.off b { opacity: .45; }
+.people b, .people small { display: block; line-height: 1.05; overflow-wrap: anywhere; }
+.people small { font-size: 13px; margin-top: 2px; }
+.people small:empty { display: none; }
+.people .new { animation: drop .42s cubic-bezier(.3, 1.5, .5, 1); }
+.people .new .portrait { animation: cheer .5s ease-in-out .4s 3; }
+.people .space { background: none; border: 2px dashed var(--kraft-deep); justify-content: center; font-weight: 700; text-align: center; line-height: 1.1; }
+.terms { margin-top: 10px; }
+.actions { margin-top: auto; display: grid; gap: 14px; }
+.wait { justify-self: center; padding: 7px 16px 8px; background: var(--paper); border-radius: 6px; font-weight: 700; text-align: center; }
+
+/* --- results: the delivery receipt ------------------------------------------------------------------------------- */
+.receipt { position: relative; min-height: 0; flex: 0 1 auto; margin: 8px 0; padding: 6px 0 4px; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--paper); animation: print .26s ease-out; }
+.receipt::before, .receipt::after { content: ""; position: absolute; left: 0; right: 0; height: 9px; background: linear-gradient(135deg, transparent 6px, var(--paper) 0) 0 0 / 12px 9px, linear-gradient(225deg, transparent 6px, var(--paper) 0) 0 0 / 12px 9px; }
+.receipt::before { bottom: calc(100% - 1px); }
+.receipt::after { top: calc(100% - 1px); transform: scaleY(-1); }
+.receipt header { position: relative; display: flex; align-items: center; gap: 14px; padding: 6px 14px 10px; border-bottom: 3px solid var(--ink); }
+.receipt header b { display: block; font-size: 26px; line-height: 1; margin-bottom: 10px; overflow-wrap: anywhere; }
+.receipt header .drawn { background: repeating-conic-gradient(from 4deg at 50% 72%, rgb(255 255 255 / .5) 0 15deg, rgb(255 255 255 / .74) 0 30deg), var(--c); }
+.receipt header .portrait { animation: cheer .5s ease-in-out .2s 5; }
+.receipt header .stamp { width: max-content; font-size: clamp(24px, 7.4vw, 30px); line-height: .9; animation: thump .2s .45s ease-in backwards; }
+.receipt .scroll { padding: 10px 14px 12px; }
+.verdict h2 { font-size: 38px; }
+.verdict p { margin-top: 4px; line-height: 1.25; text-wrap: balance; }
+.verdict .clutch { font-weight: 700; }
+.verdict .small { font-size: 16px; }
+.board table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 16px; }
+.board th { font-size: 14px; font-weight: 600; color: var(--ink-soft); text-align: right; padding: 0 0 2px; white-space: nowrap; }
+.board th:nth-child(2) { text-align: left; }
+.board td { padding: 2px 0; border-top: 2px solid var(--paper-dark); text-align: right; font-weight: 700; white-space: nowrap; }
+.board td:first-child { padding: 2px 8px 2px 6px; text-align: left; }
+.board td:last-child, .board th:last-child { padding-right: 6px; }
+.board td:nth-child(2) { width: 100%; white-space: normal; }
+.board td:nth-child(2) > span { display: flex; align-items: center; gap: 8px; text-align: left; line-height: 1.05; overflow-wrap: anywhere; }
+.board td:nth-child(3), .board td:nth-child(4) { padding-left: 12px; }
+.board td .portrait { width: 28px; height: 28px; }
+.board td small { padding-left: 4px; font-size: 14px; color: inherit; white-space: nowrap; opacity: .75; }
+.board tr.me td { background: var(--ink); border-color: var(--ink); color: var(--paper); box-shadow: -1px 0 0 var(--ink); }
+.board tr.me .portrait { box-shadow: inset 0 0 0 2px var(--paper); }
+.tally { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; }
+.tally li { padding: 5px 4px 6px; border: 2px solid var(--ink); border-radius: 6px; text-align: center; }
+.tally b { display: block; font-size: 24px; line-height: 1; }
+.tally small { display: block; font-size: 13px; line-height: 1.15; }
+.tally .none { opacity: .45; }
+.results .actions { grid-template-columns: auto 1fr; margin-top: auto; }
+.results.swap .actions { grid-template-columns: 1fr auto; }
+.results.swap .out { order: 1; }
+.results .big { padding: 6px 18px 10px; }
+.results .main { flex-direction: column; gap: 0; }
+.results .main small { font-size: 15px; }
+.results .main small:empty { display: none; }
+.results .out { font-size: 22px; }
+.confetti { position: absolute; inset: 0 0 auto; height: 0; }
+.confetti i { position: absolute; top: -12px; width: 9px; height: 13px; background: var(--red); opacity: 0; animation: flutter 1.7s calc(var(--i) * 45ms + .3s) ease-in; }
+.confetti i:nth-child(3n) { background: var(--blue); }
+.confetti i:nth-child(3n + 1) { background: var(--kraft); }
+
+/* --- a short message --------------------------------------------------------------------------------------------- */
+.toast { position: absolute; z-index: 1; left: 50%; top: calc(var(--top) + 14px); width: max-content; max-width: min(86%, 420px); padding: 9px 16px 11px; background: var(--ink); color: var(--paper); border-radius: 6px; box-shadow: 0 0 0 3px var(--paper); font-weight: 700; text-align: center; transform: translateX(-50%); animation: down .2s ease-out; pointer-events: none !important; }
+
+.pair { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+
+/* --- low windows: a phone on its side. Everything stands in two columns ------------------------------------------- */
+@media (max-height: 560px) and (min-width: 600px) {
+  .title { flex-direction: row; justify-content: center; align-items: center; gap: 24px; --label: min(46vw, 98vh); }
+  .invite { --label: min(44vw, 88vh); }
+  .ticket .small { display: none; }
+  .ticket > div { padding-block: 8px; gap: 6px; }
+  .ticket .link { min-height: 28px; }
+  .menu { flex: 0 1 360px; min-width: 0; }
+  .trio { gap: 8px; }
+  .trio .btn { padding-inline: 8px; font-size: 17px; }
+  .facts dd { font-size: min(17px, 2.3vw); }
+  .facts > div + div { padding-left: 8px; }
+  .sheet, .ask { align-items: center; }
+  .sheet > .box { width: min(100%, 800px); }
+  .sheet header { padding-top: 8px; }
+  .sheet .scroll { padding-bottom: 16px; }
+
+  .s-settings .scroll { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+  .sheet section + section { margin-top: 0; }
+  .s-settings .row { min-height: 50px; padding: 1px 0; }
+
+  .s-help .scroll { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: max-content; gap: 8px; }
+  .rules, .tricks { display: contents; }
+  .s-help figure svg { height: 62px; }
+  .s-help .rules figcaption { font-size: 14px; }
+  .thumbs, .keys { grid-column: 1 / -1; margin-top: 4px; }
+
+  .s-who .scroll { display: grid; grid-template-columns: 216px 1fr; gap: 18px; align-items: start; }
+  .s-who footer { display: none; } /* the cross will do: the hats need the room */
+  .pass { flex-direction: column; align-items: stretch; gap: 8px; }
+  .pass .portrait { align-self: center; }
+  .picks { margin-top: 0; gap: 14px; }
+
+  .ask > .box { padding: 20px 18px 18px; gap: 10px; }
+  .typing .invite { align-items: flex-end; } /* hardly any room above the keyboard: the field, and as much of the rest as fits */
+  .typing .pass .portrait, .typing .sheet header, .typing .sheet footer { display: none; }
+  .typing .sheet .scroll { padding-top: 14px; }
+}
+@media (max-height: 380px) and (min-width: 600px) { /* the smallest phones */
+  .hat .portrait { width: 38px; height: 38px; }
+  .picks { gap: 10px; }
+  .people li { gap: 6px; padding-right: 4px; font-size: 15px; }
+  .people .portrait { width: 32px; height: 32px; }
+  .change svg { left: 24px; width: 18px; }
+}
+
+/* --- PC and tablets: the title stands on the left and leaves the arena the rest ------------------------------------- */
+@media (min-width: 900px) and (min-height: 561px) {
+  .title { align-items: flex-start; justify-content: center; gap: clamp(18px, 3.6vh, 26px); padding-left: calc(var(--left) + 5vw) !important; --label: max(300px, min(36vw, 62vh, (96vh - 276px) * 1.05)); }
+  /* the lettering grows with the label: on a big screen it was lost under the logo */
+  .title .address dd, .invite .address input { font-size: max(25px, var(--label) * .05); }
+  .title .address dt, .title .facts dt { font-size: max(14px, var(--label) * .028); }
+  .title .address dt { width: 2.3em; }
+  .title .facts dd { font-size: max(18px, var(--label) * .036); }
+  .parcel > .stamp { font-size: max(26px, var(--label) * .055); bottom: max(91px, var(--label) * .168); }
+  .menu .btn.blue { font-size: max(20px, var(--label) * .034); }
+  .trio .btn { font-size: max(18px, var(--label) * .03); }
+  .sheet, .ask { align-items: center; }
+}
+
+/* --- side by side wherever there is the width: the party next to its invitation, the standings next to the winner ----------- */
+@media (min-width: 700px), (max-height: 560px) and (min-width: 600px) {
+  .lobby > *, .results > * { width: auto; }
+  #screens > .lobby { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 350px) minmax(0, 460px); justify-content: center; gap: 16px 20px; height: min(100%, 610px); margin: auto 0; }
+  .lobby .crew { grid-area: 1 / 2 / 3 / 3; align-self: start; max-height: calc(100% - 9px); margin-top: 9px; }
+  .lobby .ticket { margin-top: 9px; }
+  .lobby .actions { align-self: end; }
+
+  #screens > .results { display: grid; grid-template: minmax(0, auto) auto / minmax(0, 860px); place-content: center; align-items: stretch; gap: 16px; }
+  .results .actions { width: min(100%, 560px); justify-self: center; margin-top: 0; }
+  .receipt { grid-template: auto auto minmax(0, 1fr) / 1fr 1.1fr; }
+  .receipt header { border-bottom: 0; }
+  .receipt .scroll { display: contents; }
+  .verdict { grid-area: 2 / 1; padding: 0 14px; }
+  .tally { grid-area: 3 / 1; align-self: end; margin: 14px 14px 10px; }
+  .board { grid-area: 1 / 2 / 4 / 3; padding: 4px 8px 8px; border-left: 3px solid var(--ink); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+  .board table { margin-top: 0; }
+}
+@media (min-width: 700px) and (min-height: 561px) {
+  .receipt header .portrait { width: 176px; }
+  .receipt header b, .receipt header .stamp { font-size: 32px; }
+  .verdict h2 { font-size: 46px; }
+}
+@media (max-height: 560px) and (min-width: 600px) { /* too low for my counts on the left: they scroll below the standings */
+  .receipt { grid-template: minmax(0, 1fr) / 1fr 1.1fr; }
+  .receipt header { align-self: start; }
+  .receipt header .portrait { width: 104px; }
+  .receipt header > div { min-width: 0; }
+  .receipt header b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.15; margin-bottom: 7px; } /* a second line would push the stamp onto the verdict */
+  .receipt header .stamp { font-size: clamp(24px, 3.5vw, 30px); }
+  .receipt .scroll { display: block; border-left: 3px solid var(--ink); padding: 4px 8px 8px; }
+  .verdict { position: absolute; grid-area: auto; left: 14px; top: 129px; width: calc(47.6% - 26px); padding: 0; }
+  .verdict h2 { font-size: min(38px, 4.5vw); }
+  .verdict p, .verdict .small { font-size: min(17px, 2.4vw); }
+  .board { overflow: visible; border: 0; padding: 0; }
+  .tally { margin: 10px 0 0; }
+}
+@media (min-width: 900px) and (min-height: 520px) and (max-height: 560px) { /* a low window on a PC has the room for them, even below the longest texts */
+  .receipt { min-height: 390px; }
+  .tally { position: absolute; left: 14px; bottom: 14px; width: calc(47.6% - 26px); margin: 0; }
+}
+
+@keyframes slap { from { transform: rotate(3deg) scale(1.14); opacity: 0; } }
+@keyframes thump { from { transform: rotate(4deg) scale(1.9); opacity: 0; } }
+@keyframes lift { from { transform: translateY(18px); opacity: 0; } }
+@keyframes down { from { transform: translate(-50%, -14px); opacity: 0; } }
+@keyframes print { from { transform: translateY(-24px); opacity: 0; } }
+@keyframes tick { 0% { transform: scale(1.045); } 22%, 100% { transform: none; } }
+@keyframes fizz { 0% { transform: none; } 25% { transform: rotate(17deg) scale(.84); } 50% { transform: rotate(-8deg) scale(1.1); } 75% { transform: rotate(24deg) scale(.93); } }
+@keyframes ride { from { transform: translateX(-60px); } to { transform: translateX(190px); } }
+@keyframes drop { from { transform: translateY(-34px) rotate(-7deg) scale(1.16); opacity: 0; } }
+@keyframes cheer { 40% { transform: translateY(-7px) rotate(-3deg); } 70% { transform: translateY(0) rotate(2deg); } }
+@keyframes flutter { 0% { opacity: 1; transform: rotate(0); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(calc((var(--i) - 8) * 4px), 190px) rotate(calc(var(--i) * 63deg)); } }
+
+@media (max-height: 560px) and (min-width: 600px) { .s-scan .big-code { width: 220px; width: min(100svh - 170px, 300px); } }
+
+/* --- a PC or a TV: the invitation hangs there big enough to scan from the sofa ------------------------------------------------- */
+@media (min-width: 821px) and (min-height: 600px) {
+  #screens > .lobby { grid-template-rows: auto auto minmax(0, 1fr); }
+  .lobby .crew { grid-row: 1 / 4; }
+  .poster:not([hidden]) { display: flex; align-items: center; }
+  .poster > .qr { width: 178px; padding: 0; flex: none; }
+  .poster > p { border: 0; padding: 0 14px 0 2px; }
+  .poster b { display: block; font-size: 20px; }
+  .ticket .share > .btn.scan:not([hidden]) { display: none; }
+  .ticket .share { grid-template-columns: minmax(0, 1fr); }
+}
