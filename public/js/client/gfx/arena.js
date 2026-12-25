@@ -11,7 +11,8 @@
 // spot is plain kraft or plain blue. Once `done` is true, nothing is created and no picture is uploaded any more.
 
 import { program, fixed, vao, state, Stream, hex, LIGHT, SHADOW, WALL_H, BOX_H, DOOR_H } from './gl.js';
-import { Sheet, Board, PARTS, WOOD, FLAP, PAIRS, KRAFT, BLUE, easel, whenTyped, beltsOf, outlines, inset, once } from './floor.js';
+import { Sheet, Board, PARTS, groundOf, driftOf, FLAP, PAIRS, KRAFT, BLUE, easel, whenTyped, beltsOf, outlines, inset, once } from './floor.js';
+import { themeOf, shadeOf, blocksOf } from './themes.js';
 import { COLORS, WALL, VOID, DOOR_LOCK, DOOR_CD, PAD_CD, PAD_CHASE, BELT_SPEED } from '../../shared/const.js';
 import { rng32 } from '../../shared/match.js';
 
@@ -20,7 +21,7 @@ const FAR = 44; // how far the table reaches beyond the box
 const TAU = Math.PI * 2;
 
 const RGB = COLORS.map(c => hex(c.hex)), PAIR = PAIRS.map(hex), BLACK = COLORS.findIndex(c => c.name === 'Black');
-const PLAIN_KRAFT = hex(KRAFT), PLAIN_BLUE = hex('#2a5078');
+const PLAIN_KRAFT = hex(KRAFT);
 const WHITE = [1, 1, 1], READY = hex(BLUE), RESTING = hex('#7d8791'), SOOT = [0.23, 0.13, 0.05], RUBBER = [0.93, 0.87, 0.76];
 
 /** Where each part is on its sheet: x, y, width, height from 0 to 1. Strips are cut in three: end, middle, end. */
@@ -36,18 +37,18 @@ const DIGITS = [...'0123456789'].map(d => PIC['digit' + d]), SYMBOLS = [0, 1, 2]
 
 /** What you cannot see is darker, cooler and greyer. uMood: flash, and how well lit the table around the box is. */
 const FINISH = `
-uniform sampler2D uTex, uFog; uniform vec2 uMood;
+uniform sampler2D uTex, uFog; uniform vec2 uMood; uniform vec3 uDark;
 float seen(vec2 at) { return smoothstep(0.25, 0.75, texture(uFog, at).r); }
 vec3 finish(vec3 c, float lit, float a) {
-  vec3 dark = mix(c, dot(c, vec3(0.30, 0.59, 0.11)) * vec3(0.80, 0.96, 1.28), 0.42) * 0.42;
+  vec3 dark = mix(c, dot(c, vec3(0.30, 0.59, 0.11)) * uDark, 0.5) * 0.47;
   return mix(mix(dark, c, lit), vec3(a), uMood.x);
 }`;
 
 const STILL = [`
   in vec3 aPos; in vec2 aUv, aFog; in vec4 aCol;
-  uniform mat4 uVP;
+  uniform mat4 uVP; uniform vec2 uDrift;
   out vec2 vUv, vFog; out vec4 vCol;
-  void main() { vUv = aUv; vFog = aFog; vCol = aCol; gl_Position = uVP * vec4(aPos, 1.0); }`,
+  void main() { vUv = aUv + uDrift; vFog = aFog; vCol = aCol; gl_Position = uVP * vec4(aPos, 1.0); }`,
 `${FINISH}
   in vec2 vUv, vFog; in vec4 vCol; // alpha 1: outside the box, where nobody in it can look
   uniform vec3 uPlain; out vec4 o;
@@ -149,7 +150,7 @@ export class Arena {
     this.easel = easel();
     this.typed = false; whenTyped(() => { this.typed = true; });
     this.parts = new Sheet(gl, PARTS, coarse ? 96 : 128);
-    this.wood = new Sheet(gl, WOOD, coarse ? 42 : 64, gl.REPEAT);
+    this.around = new Map(); this.rough = coarse ? 42 : 64; // what arenas stand on, by its name and colour
 
     this.still = program(gl, 'arena still', ...STILL);
     this.boxes = program(gl, 'arena boxes', ...BOXES);
@@ -200,21 +201,30 @@ export class Arena {
     const { gl, stages } = this, at = stages.findIndex(s => s.L === L);
     if (at >= 0) { stages.push(...stages.splice(at, 1)); return stages[stages.length - 1]; }
     const board = new Board(L), scale = Math.min(this.fine, Math.floor(this.most / Math.max(board.w, board.h)));
-    const made = { L, sheet: new Sheet(gl, board, scale), ...standing(L), ...stillMesh(gl, L, board) };
+    const theme = themeOf(L), name = theme.around + theme.sky;
+    if (!this.around.has(name)) this.around.set(name, new Sheet(gl, groundOf(theme), this.rough, gl.REPEAT));
+    const made = { L, theme, plain: hex(theme.floor), sky: hex(theme.sky), ground: this.around.get(name), ...driftOf(theme), sheet: new Sheet(gl, board, scale), ...standing(L), ...stillMesh(gl, L, board) };
     stages.push(made);
     while (stages.length > this.keep) {
       const old = stages.splice(stages.findIndex(s => s !== this.stage), 1)[0];
-      old.sheet.free(); gl.deleteVertexArray(old.vao); gl.deleteBuffer(old.corners); gl.deleteBuffer(old.index);
+      old.sheet.free(); this.forget(old); gl.deleteVertexArray(old.vao); gl.deleteBuffer(old.corners); gl.deleteBuffer(old.index);
     }
     return made;
   }
 
-  painted(s) { return this.parts.ready && this.wood.ready && s.sheet.ready; }
+  /** Drops the ground an old arena stood on, unless another one still does. */
+  forget(old) {
+    if (this.stages.some(s => s.ground === old.ground)) return;
+    old.ground.free();
+    for (const [name, sheet] of this.around) if (sheet === old.ground) this.around.delete(name);
+  }
+
+  painted(s) { return this.parts.ready && s.ground.ready && s.sheet.ready; }
 
   /** One step of whatever is still to be painted for this arena. True once nothing is. */
   work(s) {
     if (this.painted(s)) return true;
-    const next = !this.parts.ready ? this.parts : !this.wood.ready ? this.wood : s.sheet;
+    const next = !this.parts.ready ? this.parts : !s.ground.ready ? s.ground : s.sheet;
     if (this.typed) next.step(this.easel);
     return this.painted(s);
   }
@@ -224,7 +234,7 @@ export class Arena {
   draw(f) {
     const { gl, stage: s, still } = this;
     if (!this.done) this.done = this.work(s);
-    this.lit += ((f.view.fog ? 0.5 : 1) - this.lit) * (1 - Math.exp(-f.dt * 6));
+    this.lit += ((f.view.fog ? 0.74 : 1) - this.lit) * (1 - Math.exp(-f.dt * 6));
     this.stack(f.view, f.dt); this.unroll(f.view); this.lay(f);
 
     state(gl, {});
@@ -235,11 +245,12 @@ export class Arena {
     if (this.cellAt.n) { this.use(this.doors, f, this.doorVao); gl.drawArraysInstanced(gl.TRIANGLES, 0, this.curve, this.cellAt.n / CELL); }
 
     this.use(still, f, s.vao);
-    gl.uniform3fv(still.u.uPlain, PLAIN_KRAFT);
+    gl.uniform3fv(still.u.uPlain, PLAIN_KRAFT); gl.uniform2f(still.u.uDrift, 0, 0);
     gl.drawElements(gl.TRIANGLES, s.parts.count, gl.UNSIGNED_SHORT, s.parts.start);
-    gl.bindTexture(gl.TEXTURE_2D, s.sheet.tex);
+    gl.bindTexture(gl.TEXTURE_2D, s.sheet.tex); gl.uniform3fv(still.u.uPlain, s.plain);
     gl.drawElements(gl.TRIANGLES, s.board.count, gl.UNSIGNED_SHORT, s.board.start);
-    gl.bindTexture(gl.TEXTURE_2D, this.wood.tex); gl.uniform3fv(still.u.uPlain, PLAIN_BLUE);
+    gl.bindTexture(gl.TEXTURE_2D, s.ground.tex); gl.uniform3fv(still.u.uPlain, s.sky);
+    gl.uniform2f(still.u.uDrift, (f.eye[0] * s.deep + f.now * s.drift[0]) / 12 % 1, (f.eye[2] * s.deep + f.now * s.drift[1]) / 12 % 1);
     gl.drawElements(gl.TRIANGLES, s.wood.count, gl.UNSIGNED_SHORT, s.wood.start);
 
     gl.bindTexture(gl.TEXTURE_2D, this.parts.tex);
@@ -255,7 +266,7 @@ export class Arena {
 
   use({ p, u }, f, shape) {
     const { gl } = this;
-    gl.useProgram(p); gl.uniformMatrix4fv(u.uVP, false, f.vp); gl.uniform2f(u.uMood, f.flash, this.lit);
+    gl.useProgram(p); gl.uniformMatrix4fv(u.uVP, false, f.vp); gl.uniform2f(u.uMood, f.flash, this.lit); gl.uniform3fv(u.uDark, this.stage.theme.dark);
     gl.bindVertexArray(shape);
   }
 
@@ -545,7 +556,7 @@ function stillMesh(gl, L, sheet) {
   layBoard(board, L, sheet);
   raiseWalls(parts, L);
   for (const flap of sheet.flaps) shadows.push(foldFlap(board, parts, L, sheet, flap));
-  for (const [name, x, y] of placed(L.w, L.h)) {
+  if (themeOf(L).around === 'wood') for (const [name, x, y] of placed(L.w, L.h)) {
     const { solid, shades } = things()[name];
     parts.join(solid, x, y);
     for (const outline of shades) shadows.push(outline.map(p => [p[0] + x, p[1] + y]));
@@ -581,21 +592,27 @@ function layBoard(m, L, sheet) {
 function raiseWalls(m, L) {
   const cell = cellOf(L), wall = (x, y) => cell(x, y) === WALL, rnd = rng32(L.w * 31 + L.h);
   const SOUTH = [0.78, 0.74, 0.7], EAST = [0.7, 0.67, 0.66], WEST = [0.98, 0.95, 0.9]; // how much sun each side gets
+  const theme = themeOf(L), card = theme.face === 'card', blocks = blocksOf(L), tube = theme.tube && hex(theme.tube);
   const marks = [PIC.wall2, PIC.wall5, PIC.wall3, PIC.wall4, PIC.wall7, PIC.wall5, PIC.wall6];
   let gap = 2, turn = 0;
-  const side = (x0, y0, x1, y1, nx, ny, sun, left, right) => {
-    let pic = rnd() < 0.5 ? PIC.wall0 : PIC.wall1;
-    if (--gap < 0) { pic = marks[turn++ % marks.length]; gap = 1 + Math.floor(rnd() * 4); }
+  const side = (x0, y0, x1, y1, nx, ny, sun, left, right, block) => {
+    let pic = !card ? PIC[theme.face] : rnd() < 0.5 ? PIC.wall0 : PIC.wall1;
+    if (card && --gap < 0) { pic = marks[turn++ % marks.length]; gap = 1 + Math.floor(rnd() * 4); }
     const foot = cell(Math.floor((x0 + x1) / 2 + nx * 0.5), Math.floor((y0 + y1) / 2 + ny * 0.5)) === VOID ? TABLE : 0;
+    if (!card) sun = hex(shadeOf(theme.side, block)).map((v, i) => v * (sun[i] + 0.16));
     const a = tint(sun, left ? 0.8 : 1), b = tint(sun, right ? 0.8 : 1);
     const at = (x, y, h, u, w, color) => m.add(x, h, y, pic[0] + pic[2] * u, pic[1] + pic[3] * w, color, 0, (x + nx * 0.15) / L.w, (y + ny * 0.15) / L.h);
     m.quad(at(x0, y0, foot, 0, 1, a), at(x1, y1, foot, 1, 1, b), at(x1, y1, WALL_H, 1, 0, b), at(x0, y0, WALL_H, 0, 0, a));
+    if (!tube) return;
+    // A glowing tube along the wall. It lights itself, so the dark hardly touches it.
+    const glow = (x, y, h, k) => m.add(x + nx * 0.012, h, y + ny * 0.012, PIC.white[0] + PIC.white[2] / 2, PIC.white[1] + PIC.white[3] / 2, tint(tube, k), 0.8, (x + nx * 0.15) / L.w, (y + ny * 0.15) / L.h);
+    for (const [low, high, k] of [[0.72, 0.9, 0.62], [0.775, 0.845, 1]]) m.quad(glow(x0, y0, low, k), glow(x1, y1, low, k), glow(x1, y1, high, k), glow(x0, y0, high, k));
   };
   for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
     if (!wall(x, y)) continue;
-    if (!wall(x, y + 1)) side(x, y + 1, x + 1, y + 1, 0, 1, SOUTH, wall(x - 1, y + 1), wall(x + 1, y + 1));
-    if (!wall(x + 1, y) && x + 1 < L.w) side(x + 1, y + 1, x + 1, y, 1, 0, EAST, wall(x + 1, y + 1), wall(x + 1, y - 1));
-    if (!wall(x - 1, y) && x > 0) side(x, y, x, y + 1, -1, 0, WEST, wall(x - 1, y - 1), wall(x - 1, y + 1));
+    if (!wall(x, y + 1)) side(x, y + 1, x + 1, y + 1, 0, 1, SOUTH, wall(x - 1, y + 1), wall(x + 1, y + 1), blocks[y * L.w + x]);
+    if (!wall(x + 1, y) && x + 1 < L.w) side(x + 1, y + 1, x + 1, y, 1, 0, EAST, wall(x + 1, y + 1), wall(x + 1, y - 1), blocks[y * L.w + x]);
+    if (!wall(x - 1, y) && x > 0) side(x, y, x, y + 1, -1, 0, WEST, wall(x - 1, y - 1), wall(x - 1, y + 1), blocks[y * L.w + x]);
   }
 }
 
@@ -627,11 +644,12 @@ function foldFlap(board, parts, L, sheet, { side, a, b }) {
 
 /** The table gets darker far away. Its shadows are the same wood again, a hair higher and seen in the shade, so they never add up. */
 function layTable(m, L, shadows) {
-  const grain = (x, y, lift, color) => m.add(x, TABLE + lift, y, x / WOOD.w, y / WOOD.h, color, 1), SHADE = [0.47, 0.5, 0.56];
+  const grain = (x, y, lift, color) => m.add(x, TABLE + lift, y, x / 12, y / 12, color, 1), SHADE = [0.47, 0.5, 0.56];
   const fade = [0.35, 0.8, 1, 1, 0.8, 0.35], ring = (n) => [-FAR, -14, -2, n + 2, n + 14, n + FAR];
-  const net = ring(L.h).map((y, j) => ring(L.w).map((x, i) => grain(x, y, 0, tint(WHITE, Math.min(fade[i], fade[j])))));
+  const space = themeOf(L).around === 'space', net = ring(L.h).map((y, j) => ring(L.w).map((x, i) => grain(x, y, 0, tint(WHITE, Math.min(fade[i], fade[j])))));
   for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) m.quad(net[j + 1][i], net[j + 1][i + 1], net[j][i + 1], net[j][i]);
 
+  if (space) return; // nothing out there to throw a shadow on
   const cell = cellOf(L), box = outlines(L.w, L.h, (x, y) => cell(x, y) !== VOID), around = inset(box, -1.1), up = WALL_H - TABLE;
   box.forEach((loop, k) => loop.forEach((p, i) => {
     const j = (i + 1) % loop.length, q = loop[j], far = around[k], soft = [0.62, 0.66, 0.72];

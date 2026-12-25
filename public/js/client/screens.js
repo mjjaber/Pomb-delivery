@@ -7,6 +7,7 @@ import { LEVELS } from '../shared/maps.js';
 import { cleanName } from '../shared/party.js';
 import { qrPath } from '../shared/qr.js';
 import { PRINTED } from './input.js';
+import { themeOf, blocksOf, PAIRS } from './gfx/themes.js';
 
 const { COLORS, HATS, MAX_PLAYERS, MIN_PLAYERS } = C;
 const HAT_NAMES = {
@@ -119,8 +120,10 @@ function plan(L) {
     return d;
   };
   const rects = (list) => list.map(g => `M${g.x0} ${g.y0}H${g.x1}V${g.y1}H${g.x0}z`).join('');
-  return draw(`0 0 ${L.w} ${L.h}`, `<path d="M0 0H${L.w}V${L.h}H0z" fill="#e3c08c"/><path d="${cells(i => L.belt[i] > 0)}" fill="#8d8576"/><path d="${cells(i => L.trap[i] >= 0)}" fill="#fbf6ea"/>`
-    + `<path d="${cells(i => L.crate[i] >= 0)}" fill="#a97c46"/><path d="${rects(L.doors)}" fill="#2b5a94"/>${L.pads.map(p => `<circle cx="${p.x}" cy="${p.y}" r=".9" fill="#19c8e0"/>`).join('')}<path d="${cells(i => L.cell[i] === C.WALL)}" fill="${INK}"/>`, 'plan');
+  const t = themeOf(L), blocks = blocksOf(L), walls = [t.wall].flat(), side = [t.side].flat(), wall = (i, k) => L.cell[i] === C.WALL && blocks[i] % walls.length === k;
+  return draw(`-.6 -.6 ${L.w + 1.2} ${L.h + 1.8}`, `<path d="${cells(i => L.cell[i] === C.FLOOR)}" fill="${t.floor}"/><path d="${cells(i => L.belt[i] > 0)}" fill="#5b5550"/><path d="${cells(i => L.trap[i] >= 0)}" fill="#fff" opacity=".7"/>`
+    + `<path d="${cells(i => L.crate[i] >= 0)}" fill="#c98f4e"/><path d="${rects(L.doors)}" fill="#3f86dd"/>${L.pads.map(p => `<circle cx="${p.x}" cy="${p.y}" r="1" fill="#fff"/><circle cx="${p.x}" cy="${p.y}" r=".72" fill="${PAIRS[p.pair]}"/>`).join('')}`
+    + walls.map((_, k) => `<path d="${cells(i => wall(i, k))}" transform="translate(0 .7)" fill="${side[k % side.length]}"/>`).join('') + walls.map((color, k) => `<path d="${cells(i => wall(i, k))}" fill="${color}"/>`).join(''), 'plan');
 }
 
 // --- controls --------------------------------------------------------------------------------------------
@@ -151,8 +154,8 @@ function toggle(text, hint, pick) {
 
 function arenas(pick) {
   const el = h('div.arenas', { role: 'group', 'aria-label': 'Arena' });
-  const all = [['auto', 'Auto', () => h('span.plan.any', null, '?')], ...LEVELS.map(L => [L.id, L.name, () => plan(L)])].map(([id, name, picture]) => {
-    const b = h('button', { type: 'button', onclick: () => { el.set(id); pick(id); } }, picture(), h('span', null, name));
+  const all = [['auto', 'Auto', () => h('span.plan.any', null, '?')], ...LEVELS.map(L => [L.id, L.name, () => plan(L), themeOf(L).sky])].map(([id, name, picture, sky]) => {
+    const b = h('button', { type: 'button', style: `--sky:${sky || '#2b5a94'}`, onclick: () => { el.set(id); pick(id); } }, picture(), h('span', null, name));
     b.value = id; el.append(b);
     return b;
   });

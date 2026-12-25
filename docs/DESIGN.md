@@ -1,6 +1,6 @@
 # Bomb Delivery: the rules and the look
 
-2 to 10 couriers, 60 seconds, one cardboard depot seen from above. Somebody starts with a ticking bomb. Touch another
+2 to 10 couriers, 60 seconds, eight arenas seen from above. Somebody starts with a ticking bomb. Touch another
 courier and it is theirs. Nobody, not even the referee, knows when it goes off. The last one standing wins.
 Made for phones held upright or sideways, equally at home on a PC. Solo against bots in one tap; friends by link.
 
@@ -24,16 +24,28 @@ Made for phones held upright or sideways, equally at home on a PC. Solo against 
 | Conveyors | Carry you along at 2 tiles/s. |
 | Knocked out | Watch anyone, and every 6 s slam a door, arm a strip or put boxes back with a tap. When only bots are left the match runs five times faster. |
 
-## The look: everything is packing material
+## The look: a toy box of worlds
 
-An open shipping box on a blue packing table, lit from the upper left. Kraft cardboard dominates, postal blue supports
-(table, doors, menus), and stamp red is the one sharp accent: in a match, red always means bomb.
+Couriers, bombs, boxes, doors, pads and tape look the same everywhere, so nobody has to learn a new arena's signs. All
+the rest belongs to the place: ground, walls, what lies around it, light, and what drifts through the air. Colours live in
+`gfx/themes.js`, painting in `gfx/decor.js`. Stamp red is the one sharp accent: in a match, red always means bomb.
 
-* **Arena.** Corrugated partition walls with fluted cut edges and paler tops; box stacks with tape and labels; a kraft
-  floor printed with stencils (FRAGILE, THIS WAY UP, arrows, bay numbers), tape seams, scuffs and postmarks, with baked
-  contact shadows along the walls. Doors are blue roller shutters. Pads are printed rings that glow; closed ones have a lid.
-  Traps are tape strips: bare = plain clear tape, armed by others = hazard chevrons in the owner's colour, mine = solid
-  with a tick. Conveyors are dark rubber with moving chevrons. Around the box: tape gun, cutter, labels, string, a mug.
+| Arena | Couriers | Look |
+| --- | --- | --- |
+| Mail room | 2 to 5 | An open cardboard box on a blue packing table |
+| Garden maze | 2 to 6 | Flowering hedges on a mown lawn, petals in the wind |
+| Cold storage | 2 to 7 | Ice and snow, frosted walls, snowfall |
+| Night shift | 3 to 9 | Dark glass, neon signs and glowing wall tops |
+| Loading dock | 4 to 10 | Shipping containers on a pier, moving water |
+| Boiler room | 5 to 10 | Copper and steel above flowing lava, embers |
+| Sorting depot | 6 to 10 | Polished teal tiles, cream walls, hazard stripes |
+| Moon base | 6 to 10 | A round station among stars and planets that lie far below |
+
+* **Light.** Lamps, wall glow and shadows are baked into the painted floor and cost nothing. Only a few soft lights move:
+  bombs that beat, blasts, dashes in their courier's colour, open pads. Glow is for things that really burn or shine.
+* **Things that matter.** Doors are blue roller shutters. Pads are printed rings that glow; closed ones have a lid. Traps
+  are tape: bare = clear, armed by others = hazard chevrons in the owner's colour, mine = solid with a tick.
+* **Menus** stay paper labels and cardboard, with thick inked buttons.
 * **Couriers.** Glossy vinyl toys: big head, stubby body, round hands and feet, a satchel, one of ten hats, one of ten
   colours. They lean into turns, squash on stops, throw both arms up when they carry. Ink outline so they pop.
 * **Bomb.** Round, black, glossy, a shipping label on its belly, a fuse that spits sparks. Swells with each tick.
@@ -41,7 +53,7 @@ An open shipping box on a blue packing table, lit from the upper left. Kraft car
   600/700 for everything else (never under 13 px).
 * **Words.** Dry courier humour, short: "You've got mail", "Signed for by Bo", "Returned to sender", "Employee of the
   minute". But what a newcomer has to understand is said plainly: "Bo has the bomb", "Run into someone". Sentence case. The touching game never tells anyone to "touch": it says run into, hand over.
-* **Never** emoji, slogans, tracked capitals, monospace labels, purple gradients, glow on dark, blur, drop-shadow haze.
+* **Never** emoji, slogans, tracked capitals, monospace labels, blur, drop-shadow haze.
 
 ## Clear at a glance, for everyone
 

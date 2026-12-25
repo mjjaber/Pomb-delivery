@@ -2,7 +2,7 @@
 //
 //   Board   one per arena: the opened box from above. Floor, tops of the walls and flaps, with the shadows baked in
 //   PARTS   one for all: sides of walls and box stacks, tape, pads, door slats, digits, envelopes
-//   WOOD    one for all: the table top, repeating
+//   ground  what an arena stands on, repeating: a table top, water, snow, stars (see groundOf)
 //
 // A whole picture is far too much work for one frame. So after a few chores (making paper, deciding what goes where) it
 // is painted through one small canvas, a piece at a time, and every piece is copied straight into its texture. See
@@ -13,6 +13,8 @@ import { FLOOR, WALL, VOID } from '../../shared/const.js';
 import { BELT_X, BELT_Y } from '../../shared/level.js';
 import { rng32 } from '../../shared/match.js';
 import { SHADOW, WALL_H, rounded } from './gl.js';
+import { themeOf, shadeOf, blocksOf, PAIRS } from './themes.js';
+import { GROUND, ROOF, BLOCK, DETAIL, FACE, AROUND } from './decor.js';
 
 const TAU = Math.PI * 2, QUARTER = Math.PI / 2;
 const PIECE = 512; // texels; the largest amount of painting a slow phone does in one frame
@@ -21,9 +23,9 @@ const PRINT = '700 100px "Barlow Semi Condensed", "Arial Narrow", sans-serif', P
 
 export const KRAFT = '#e4bf8c', BLUE = '#2b5a94';
 const INK = '#1b1a17', PAPER = '#fbf6ea', PALE = '#f0d8ae';
-const SEPIA = '#6b4420', DUSK = '#4a2a10'; // printing ink on kraft, and what shadow does to kraft
-/** Each pair of pads has its own colour and its own symbol. */
-export const PAIRS = ['#0b7fab', '#2c9150', '#7a43c9'];
+const SEPIA = '#6b4420'; // printing ink on kraft
+let ink = SEPIA; // what is printed with right now: each arena has its own
+export { PAIRS };
 
 /** Canvas text does not load fonts by itself. Calls back once both typefaces are there, or after 2.5 s without them. */
 export function whenTyped(then) {
@@ -132,8 +134,9 @@ const paper = once(() => repeating(4 * GRAIN, 11, (c, put, rnd) => {
 }));
 
 /** Printing ink that did not take everywhere. */
-const worn = once(() => repeating(256, 23, (c, put, rnd) => {
-  c.fillStyle = SEPIA; c.fillRect(0, 0, 256, 256);
+const inks = new Map(), worn = () => { if (!inks.has(ink)) inks.set(ink, wornInk(ink)); return inks.get(ink); };
+const wornInk = (color) => repeating(256, 23, (c, put, rnd) => {
+  c.fillStyle = color; c.fillRect(0, 0, 256, 256);
   c.globalCompositeOperation = 'destination-out';
   for (let i = 0; i < 16; i++) {
     const r = 18 + rnd() * 40, a = 0.12 + rnd() * 0.2;
@@ -147,7 +150,7 @@ const worn = once(() => repeating(256, 23, (c, put, rnd) => {
     c.fillStyle = `rgba(0,0,0,${0.25 + rnd() * 0.6})`;
     c.beginPath(); c.arc(rnd() * 256, rnd() * 256, 0.3 + rnd() * rnd() * 2, 0, TAU); c.fill();
   }
-}));
+});
 
 /** Paper grain over whatever the current clip allows. */
 function grain(c, win, alpha = 1) {
@@ -315,6 +318,7 @@ const trace = (c, loops) => {
 
 /** Which sides of the box have a flap folded out over the table: { side, a, b } from a to b along that side. */
 function flapsOf(L) {
+  if (themeOf(L).face !== 'card') return [];
   const at = (x, y) => L.cell[y * L.w + x] !== VOID;
   const longest = (n, on) => { // the longest stretch without a gap
     let best = { a: 0, b: 0 };
@@ -333,7 +337,7 @@ function flapsOf(L) {
 
 export class Board {
   constructor(L) {
-    this.L = L;
+    this.L = L; this.theme = themeOf(L); this.card = this.theme.face === 'card'; this.blocks = blocksOf(L);
     this.flaps = flapsOf(L);
     const [south, west] = ['south', 'west'].map(side => (this.flaps.some(f => f.side === side) ? FLAP : 0));
     this.x = -west; this.y = 0; this.w = L.w + west; this.h = L.h + south;
@@ -341,7 +345,7 @@ export class Board {
     this.rnd = rng32(seedOf(L.id));
     this.paint = this.paint.bind(this);
     // Deciding what goes where needs the typefaces, so it waits until the painting starts.
-    this.chores = [() => this.walled(), () => this.prints(), () => this.tops(), () => { this.soft = this.bake(); }];
+    this.chores = [() => this.walled(), () => this.prints(), () => this.tops(), () => this.bake()];
   }
 
   walled() {
@@ -362,28 +366,35 @@ export class Board {
   }
 
   paint(c, win) {
-    c.fillStyle = KRAFT; c.fillRect(win.x0, win.y0, win.x1 - win.x0, win.y1 - win.y0);
-    grain(c, win);
+    const { theme, card, L } = this, all = (color) => { c.fillStyle = color; c.fillRect(win.x0, win.y0, win.x1 - win.x0, win.y1 - win.y0); };
+    ink = theme.ink; // the lettering
+    all(theme.floor);
+    if (card) grain(c, win); else { c.save(); GROUND[L.id]?.(c, win); c.restore(); }
     this.show(c, win, 'floor');
     this.show(c, win, 'belt');
     this.shadows(c);
     c.save();
     trace(c, this.walls); c.clip();
-    c.fillStyle = PALE; c.fillRect(win.x0, win.y0, win.x1 - win.x0, win.y1 - win.y0);
-    grain(c, win, 0.8);
+    if (Array.isArray(theme.wall)) {
+      for (let y = Math.max(0, Math.floor(win.y0)); y < Math.min(L.h, win.y1); y++) for (let x = Math.max(0, Math.floor(win.x0)); x < Math.min(L.w, win.x1); x++) {
+        const b = this.blocks[y * L.w + x]; if (b >= 0) { c.fillStyle = shadeOf(theme.wall, b); c.fillRect(x - 0.01, y - 0.01, 1.02, 1.02); }
+      }
+    } else all(theme.wall);
+    if (card) grain(c, win, 0.8); else { c.save(); ROOF[L.id]?.(c, win); c.restore(); }
     this.show(c, win, 'top');
-    this.rims(c, win);
+    if (card) this.rims(c, win); else this.edges(c);
     c.restore();
     for (const f of this.flaps) this.flap(c, win, f);
+    ink = SEPIA;
   }
 
   // --- light ---
 
   /** Walls throw a shadow down and to the right that thins out towards its tip, and dim the floor all round their feet. */
   shadows(c) {
-    c.fillStyle = DUSK;
+    c.fillStyle = this.theme.shade;
     const steps = 12;
-    c.globalAlpha = 0.046;
+    c.globalAlpha = 0.052;
     for (let i = 1; i <= steps; i++) {
       const h = WALL_H * i / steps;
       c.save(); c.translate(h * SHADOW[0], h * SHADOW[1]); trace(c, this.walls); c.fill(); c.restore();
@@ -391,6 +402,7 @@ export class Board {
     c.globalAlpha = 1;
     c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
     c.drawImage(this.soft, 0, 0, this.L.w, this.L.h);
+    c.globalCompositeOperation = 'screen'; c.drawImage(this.shine, 0, 0, this.L.w, this.L.h); c.globalCompositeOperation = 'source-over';
   }
 
   bake() {
@@ -402,13 +414,38 @@ export class Board {
     for (let i = 0; i < w * h; i++) blot[i] = rnd();
     for (let i = 0; i < 3; i++) blur(blot, w, h, 9);
     const cv = canvas(w, h), c = cv.getContext('2d'), out = c.createImageData(w, h);
-    for (let i = 0; i < w * h; i++) {
-      const slope = ((i % w) / w + (i / w | 0) / h) / 2;
-      const d = Math.min(0.5, dark[i] * 0.55 + slope * 0.07 + Math.max(0, (blot[i] - 0.5) * 1.6));
-      out.data[i * 4] = 96; out.data[i * 4 + 1] = 56; out.data[i * 4 + 2] = 24; out.data[i * 4 + 3] = d * 255;
+    // Pools of light from lamps overhead, one per open spot, and whatever the walls themselves give off.
+    const { theme } = this, lamp = rgb(theme.lamp), glow = theme.glow ? rgb(theme.glow) : null, lamps = this.lamps(), shade = rgb(theme.shade);
+    const wide = glow && new Float32Array(dark); if (wide) for (let i = 0; i < 3; i++) blur(wide, w, h, 4);
+    const picture = (at) => { const cv = canvas(w, h), c = cv.getContext('2d'), out = c.createImageData(w, h); for (let i = 0; i < w * h; i++) at(out.data, i * 4, i); c.putImageData(out, 0, 0); return cv; };
+    const pool = new Float32Array(w * h);
+    for (const [lx, ly, r] of lamps) {
+      const R = r * LIGHT, X = lx * LIGHT, Y = ly * LIGHT;
+      for (let y = Math.max(0, Math.floor(Y - R)); y < Math.min(h, Y + R); y++) for (let x = Math.max(0, Math.floor(X - R)); x < Math.min(w, X + R); x++) {
+        const t = 1 - Math.hypot(x - X, y - Y) / R; if (t > 0) pool[y * w + x] = Math.max(pool[y * w + x], t * t * (3 - 2 * t));
+      }
     }
-    c.putImageData(out, 0, 0);
-    return cv;
+    this.soft = picture((d, o, i) => {
+      const slope = ((i % w) / w + (i / w | 0) / h) / 2;
+      d[o] = shade[0]; d[o + 1] = shade[1]; d[o + 2] = shade[2];
+      d[o + 3] = 255 * Math.min(0.62, dark[i] * 0.5 + slope * 0.07 + Math.max(0, (blot[i] - 0.5) * 1.6) + 0.13 * (1 - pool[i]));
+    });
+    this.shine = picture((d, o, i) => {
+      const a = pool[i] * 0.2, b = glow ? wide[i] * 0.62 : 0;
+      for (let k = 0; k < 3; k++) d[o + k] = Math.min(255, lamp[k] * a + (glow ? glow[k] * b : 0));
+      d[o + 3] = 255;
+    });
+  }
+
+  /** Where the lamps hang: over the most open floor, well apart. x, y, how far their light reaches. */
+  lamps() {
+    const { L } = this, out = [];
+    const room = (x, y) => { let r = 1; for (; r < 4; r++) for (let k = 0; k < 8; k++) if (this.cell(Math.floor(x + Math.cos(k * TAU / 8) * r), Math.floor(y + Math.sin(k * TAU / 8) * r)) !== FLOOR) return r; return r; };
+    const spots = [];
+    for (let y = 1; y < L.h; y++) for (let x = 1; x < L.w; x++) if (this.cell(x, y) === FLOOR) spots.push([x, y, room(x, y)]);
+    spots.sort((a, b) => b[2] - a[2]);
+    for (const [x, y, r] of spots) if (out.every(o => Math.hypot(o[0] - x, o[1] - y) > 5.2)) out.push([x, y, 2.6 + r * 0.7]);
+    return out;
   }
 
   // --- walls from above: pale board with its corrugated cut edge all round ---
@@ -424,8 +461,20 @@ export class Board {
     c.strokeStyle = '#8a5c2d'; c.lineWidth = 0.05; trace(c, this.walls); c.stroke();
   }
 
+  /** Every other kind of wall: a dark outline, light on the edges that face the sun, and a coloured line all round. */
+  edges(c) {
+    const { theme } = this, line = (loops, color, wide) => { c.strokeStyle = color; c.lineWidth = wide; trace(c, loops); c.stroke(); };
+    c.lineJoin = 'miter';
+    c.save(); c.translate(0.07, 0.07); line(this.walls, 'rgba(255,255,255,.55)', 0.14); c.restore();
+    c.save(); c.translate(-0.06, -0.06); line(this.walls, 'rgba(0,0,0,.22)', 0.14); c.restore();
+    if (theme.glow) { line(this.inner, theme.trim + '40', 0.3); line(this.inner, theme.trim + '66', 0.18); line(this.inner, theme.trim, 0.085); line(this.inner, 'rgba(255,255,255,.75)', 0.028); }
+    else if (theme.face !== 'leaf') line(this.inner, theme.trim, 0.07);
+    line(this.walls, theme.shade, 0.1);
+  }
+
   /** The wave between the two papers, one item per straight stretch so that each piece only draws what it shows. */
   flutes() {
+    if (!this.card) return;
     const d = 0.108, amp = 0.05, middle = inset(this.walls, d);
     for (const loop of middle) loop.forEach((a, i) => {
       const b = loop[(i + 1) % loop.length], long = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
@@ -474,6 +523,7 @@ export class Board {
   /** One small print or a wrap of tape on a wall that runs left to right (turn 0) or up and down. */
   mark(kind, x, y, turn) {
     const side = this.rnd() - 0.5;
+    if (!this.card) { this.add('top', x - 0.6, y - 0.6, x + 0.6, y + 0.6, (c, rnd) => { c.translate(x, y); c.rotate(turn); DETAIL[this.L.id]?.(c, rnd); }); return; }
     this.add('top', x - 0.8, y - 0.8, x + 0.8, y + 0.8, (c, rnd) => {
       c.translate(x, y); c.rotate(turn);
       if (kind === 'tape') packing(c, side * 0.3, -0.6, side * 0.3 + 0.44, 0.6, rnd);
@@ -487,6 +537,7 @@ export class Board {
   /** A solid block of wall is a parcel somebody never opened. */
   parcel({ x, y, w, h }) {
     const tall = h > w, cx = x + w / 2, cy = y + h / 2, big = Math.min(w, h) >= 3;
+    if (!this.card) { this.add('top', x, y, x + w, y + h, (c, rnd) => { c.translate(cx, cy); if (w > h) { c.rotate(QUARTER); BLOCK[this.L.id]?.(c, h, w, rnd); } else BLOCK[this.L.id]?.(c, w, h, rnd); }); return; }
     this.add('top', x, y, x + w, y + h, (c, rnd) => {
       c.save(); c.translate(cx, cy); if (tall) c.rotate(QUARTER);
       const long = Math.max(w, h) / 2 + 0.2, wide = big ? 0.34 : 0.24;
@@ -536,9 +587,9 @@ export class Board {
     const kinds = [
       { w: 4.7, h: 1.05, draw: (c) => { letter(c, 'FRAGILE', 0.5, 0, 1.05, faint); symbol(c, 'glass', -1.86, 0, 1.05, faint); } },
       { w: 2.2, h: 2.2, draw: arrows },
-      { w: 1.9, h: 1.7, draw: (c, r) => postmark(c, -0.3, 0, 0.78, (r() - 0.5) * 0.7, 'BOMB DELIVERY', 0.25) },
+      { w: 1.9, h: 1.7, draw: (c, r) => postmark(c, -0.3, 0, 0.78, (r() - 0.5) * 0.7, 'BOMB DELIVERY', 0.25, this.theme.ink) },
       { w: 3.3, h: 1.6, draw: (c) => { letter(c, 'HANDLE', 0, -0.44, 0.7, faint); letter(c, 'WITH CARE', 0, 0.44, 0.7, faint); } },
-      { w: 1.9, h: 1.7, draw: (c, r) => postmark(c, -0.3, 0, 0.78, (r() - 0.5) * 0.7, 'HANDLE LAST', 0.25) },
+      { w: 1.9, h: 1.7, draw: (c, r) => postmark(c, -0.3, 0, 0.78, (r() - 0.5) * 0.7, 'HANDLE LAST', 0.25, this.theme.ink) },
       { w: 3.1, h: 1.2, draw: (c) => { symbol(c, 'umbrella', -1, 0, 1, faint); letter(c, 'KEEP', 0.52, -0.31, 0.5, faint); letter(c, 'DRY', 0.52, 0.31, 0.5, faint); } },
     ];
     const apart = (x, y) => plan.nearest(x, y) + rnd() * 1.5;
@@ -565,7 +616,7 @@ export class Board {
       const w = d.across ? d.x1 - d.x0 : 0.5, h = d.across ? 0.5 : d.y1 - d.y0;
       plan.block(x, y, w, h);
       this.add('floor', x, y, x + w, y + h, (c) => {
-        c.beginPath(); c.rect(x, y, w, h); c.clip(); c.fillStyle = 'rgba(107,68,32,.2)'; c.beginPath();
+        c.beginPath(); c.rect(x, y, w, h); c.clip(); c.fillStyle = `rgba(${this.theme.mark},.45)`; c.beginPath();
         for (let u = -Math.ceil(h); u < w + 1; u += 0.5) poly(c, [x + u, y + h, x + u + 0.24, y + h, x + u + 0.24 + h, y, x + u + h, y]);
         c.fill();
       });
@@ -592,10 +643,10 @@ export class Board {
 
   /** What a box looks like after a few thousand deliveries. */
   wear() {
-    const { L, rnd } = this, open = (x, y) => this.cell(Math.floor(x), Math.floor(y)) === FLOOR;
+    const { L, rnd, card } = this, open = (x, y) => this.cell(Math.floor(x), Math.floor(y)) === FLOOR;
     // The bottom flaps meet in the middle under a strip of paper tape.
     const m = L.w / 2;
-    this.add('floor', m - 1, 0, m + 1, L.h, (c) => {
+    if (card) this.add('floor', m - 1, 0, m + 1, L.h, (c) => {
       c.fillStyle = 'rgba(120,74,30,.13)'; c.fillRect(m - 0.62, 0, 1.24, L.h);
       c.strokeStyle = 'rgba(96,56,20,.22)'; c.lineWidth = 0.025; c.strokeRect(m - 0.62, -1, 1.24, L.h + 2);
       c.strokeStyle = 'rgba(96,56,20,.10)'; c.lineWidth = 0.02; c.beginPath(); // threads in the tape
@@ -606,17 +657,17 @@ export class Board {
     });
     // Where boxes stand and where tape goes is printed on the floor, so a gap still says what belongs there.
     for (const b of L.crates) this.add('floor', b.cx, b.cy, b.cx + 1, b.cy + 1, (c) => {
-      c.strokeStyle = 'rgba(107,68,32,.5)'; c.lineWidth = 0.055; c.beginPath();
+      c.strokeStyle = `rgba(${this.theme.mark},.75)`; c.lineWidth = 0.055; c.beginPath();
       for (const sx of [-0.4, 0.4]) for (const sy of [-0.4, 0.4]) { c.moveTo(b.x + sx, b.y + sy * 0.45); c.lineTo(b.x + sx, b.y + sy); c.lineTo(b.x + sx * 0.45, b.y + sy); }
       c.stroke();
     });
     for (const t of L.traps) this.add('floor', t.x0, t.y0, t.x1, t.y1, (c) => {
-      c.strokeStyle = 'rgba(107,68,32,.42)'; c.lineWidth = 0.045; c.setLineDash([0.16, 0.12]);
+      c.strokeStyle = `rgba(${this.theme.mark},.7)`; c.lineWidth = 0.045; c.setLineDash([0.16, 0.12]);
       c.strokeRect(t.x0 + 0.05, t.y0 + 0.05, t.x1 - t.x0 - 0.1, t.y1 - t.y0 - 0.1);
     });
     const area = L.cell.reduce((n, v) => n + (v === FLOOR), 0);
     const spot = () => { for (;;) { const x = 1 + rnd() * (L.w - 2), y = 1 + rnd() * (L.h - 2); if (open(x, y)) return [x, y]; } };
-    for (let i = 0; i < area / 26; i++) { // shoes that stopped in a hurry
+    for (let i = 0; card && i < area / 26; i++) { // shoes that stopped in a hurry
       const [x, y] = spot(), a = rnd() * TAU, n = 1 + Math.floor(rnd() * 3);
       this.add('floor', x - 1.2, y - 1.2, x + 1.2, y + 1.2, (c, r) => {
         c.translate(x, y); c.rotate(a); c.lineCap = 'round';
@@ -627,14 +678,14 @@ export class Board {
         }
       });
     }
-    for (let i = 0; i < area / 90; i++) { // a trolley went round here
+    for (let i = 0; card && i < area / 90; i++) { // a trolley went round here
       const [x, y] = spot(), a = Math.floor(rnd() * 4) * QUARTER + (rnd() - 0.5) * 0.3, bend = (rnd() - 0.5) * 4, long = 3 + rnd() * 3;
       this.add('floor', x - 7, y - 7, x + 7, y + 7, (c) => {
         c.translate(x, y); c.rotate(a); c.setLineDash([0.13, 0.07]); c.strokeStyle = 'rgba(72,42,18,.085)'; c.lineWidth = 0.17;
         for (const o of [-0.42, 0.42]) { c.beginPath(); c.moveTo(-long, o); c.bezierCurveTo(-long / 3, o, long / 3, o + bend * 0.2, long, o + bend); c.stroke(); }
       });
     }
-    for (let i = 0; i < 2 + area / 150; i++) { // somebody put down a cup
+    for (let i = 0; card && i < 2 + area / 150; i++) { // somebody put down a cup
       const [x, y] = spot(), r = 0.42 + rnd() * 0.2;
       this.add('floor', x - 1, y - 1, x + 1, y + 1, (c, q) => {
         c.strokeStyle = 'rgba(108,62,22,.16)'; c.lineWidth = 0.075; c.beginPath(); c.arc(x, y, r, q() * TAU, q() * TAU + 4.4); c.stroke();
@@ -982,6 +1033,11 @@ const hazard = (c, y, h) => {
 
 /** Every part: name -> [width, height, painter] in tiles. */
 const PART = {
+  ...Object.fromEntries(Object.entries(FACE).map(([name, draw]) => [name, [1, WALL_H, (c) => {
+    draw(c, WALL_H);
+    const g = c.createLinearGradient(0, 0, 0, WALL_H); g.addColorStop(0, 'rgba(255,255,255,.35)'); g.addColorStop(0.35, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.42)');
+    fill(c, g, -1, -1, 3, 4); fill(c, 'rgba(255,255,255,.7)', -1, 0, 3, 0.04);
+  }]])),
   wall0: [1, WALL_H, wallSide()], wall1: [1, WALL_H, wallSide()],
   wall2: [1, WALL_H, wallSide((c) => symbol(c, 'up', 0.5, 0.52, 0.56, { alpha: 0.75 }))],
   wall3: [1, WALL_H, wallSide((c) => symbol(c, 'glass', 0.5, 0.52, 0.6, { alpha: 0.75 }))],
@@ -1110,12 +1166,14 @@ export const PARTS = (() => {
 
 // --- the table -------------------------------------------------------------------------------------------------------------
 
+const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+
 /** Blue laminated planks, repeating every 12 tiles both ways. */
-export const WOOD = {
+const wood = (sky) => ({
   w: 12, h: 12,
   paint(c, win) {
     const rnd = rng32(77), size = 12;
-    fill(c, '#2a5078', 0, 0, size, size);
+    fill(c, sky, 0, 0, size, size);
     for (let p = 0; p < 3; p++) { // planks run left to right, four tiles wide
       const y0 = p * 4, tone = (rnd() - 0.5) * 0.09;
       fill(c, tone > 0 ? `rgba(120,170,220,${tone})` : `rgba(5,15,35,${-tone * 2})`, 0, y0, size, 4);
@@ -1140,4 +1198,20 @@ export const WOOD = {
       c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * long, y + Math.sin(a) * long); c.stroke();
     }
   },
-};
+});
+
+/** What an arena of this theme stands on. */
+export function groundOf({ around, sky }) {
+  if (around === 'wood') return wood(sky);
+  const size = 12, { paint } = AROUND[around];
+  return { w: size, h: size, paint(c, win) {
+    const put = (x, y, reach, fn) => { // draws again across the edges, so that no seam shows
+      for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) {
+        if (!touches(win, x + dx - reach, y + dy - reach, x + dx + reach, y + dy + reach)) continue;
+        c.save(); c.translate(x + dx, y + dy); fn(); c.restore();
+      }
+    };
+    paint(c, size, rng32(91), put, sky);
+  } };
+}
+export const driftOf = ({ around }) => ({ drift: AROUND[around]?.drift || [0, 0], deep: AROUND[around]?.deep || 0 });

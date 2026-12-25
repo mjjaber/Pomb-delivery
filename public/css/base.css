@@ -11,7 +11,7 @@
   --kraft: #cfa46a; --kraft-light: #e3c08c; --kraft-dark: #a97c46; --kraft-deep: #7d5a30;
   --ink: #1b1a17; --ink-soft: #57524a; --paper: #fbf6ea; --paper-dark: #ece3cf;
   --blue: #2b5a94; --blue-deep: #1f3a5f; --table: #274b6d; --table-dark: #1c3853;
-  --red: #d2362a; --red-deep: #96211a; --go: #1f8a4c;
+  --red: #e23a2b; --red-deep: #9c2018; --go: #1f8a4c; --gold: #ffd23f;
   --stencil: "Big Shoulders Stencil", "Arial Narrow", Impact, sans-serif;
   --ui: "Barlow Semi Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
   --top: env(safe-area-inset-top, 0px); --right: env(safe-area-inset-right, 0px);
@@ -52,15 +52,16 @@ button { appearance: none; border: 0; background: none; padding: 0; margin: 0; c
   --face: var(--paper); --edge: #b9ac90; --on: var(--ink);
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   min-height: 52px; padding: 8px 20px 10px; border-radius: 8px;
-  background: var(--face); color: var(--on); box-shadow: 0 5px 0 var(--edge);
+  position: relative; border: 3px solid var(--ink);
+  background: linear-gradient(rgb(255 255 255 / .3), rgb(255 255 255 / 0) 46%, rgb(0 0 0 / .07)), var(--face); color: var(--on); box-shadow: inset 0 2px 0 rgb(255 255 255 / .45), 0 5px 0 var(--edge), 0 5px 0 3px var(--ink);
   font-weight: 700; font-size: 20px; line-height: 1.1; text-align: center; text-decoration: none;
   transition: transform .06s, box-shadow .06s;
 }
-.btn:active, .btn.down { transform: translateY(4px); box-shadow: 0 1px 0 var(--edge); }
+.btn:active, .btn.down { transform: translateY(4px); box-shadow: inset 0 2px 0 rgb(255 255 255 / .3), 0 1px 0 var(--edge), 0 1px 0 3px var(--ink); }
 .btn.main { --face: var(--red); --edge: var(--red-deep); --on: #fff; }
-.btn.blue { --face: var(--blue); --edge: #1b3d68; --on: #fff; }
+.btn.blue { --face: #2f73c9; --edge: #1b3d68; --on: #fff; }
 .btn.kraft { --face: var(--kraft-light); --edge: var(--kraft-dark); }
-.btn.big { min-height: 72px; font-size: 32px; padding: 8px 28px 12px; border-radius: 10px; box-shadow: 0 7px 0 var(--edge); }
+.btn.big { min-height: 72px; font-size: 32px; padding: 8px 28px 12px; border-radius: 12px; box-shadow: inset 0 3px 0 rgb(255 255 255 / .45), 0 7px 0 var(--edge), 0 7px 0 3px var(--ink); }
 .btn.big:active { transform: translateY(6px); }
 .btn.wide { width: 100%; }
 .btn[disabled] { --face: var(--paper-dark); --edge: #cfc4aa; --on: #7b7364; cursor: default; transform: none; }

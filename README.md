@@ -60,6 +60,7 @@ page's address into `<meta name="game:home">` in `index.html` and parties there 
 
 * `public/js/shared/const.js`: every number in the game, with a word on what it does.
 * `public/js/shared/maps.js`: the arenas, drawn in text. Draw one more and it shows up in the menus and in the rotation.
+  Its colours go into `client/gfx/themes.js` and its painting into `client/gfx/decor.js`; without them it looks like the mail room.
   Then raise `PROTOCOL` in `const.js`, so that pages of two versions do not end up in one match; a test reminds you.
 * `public/js/shared/bots.js`: how the three kinds of bots think.
 * `docs/DESIGN.md`: rules and look. `docs/CONTRACT.md`: how the parts of the code fit together.

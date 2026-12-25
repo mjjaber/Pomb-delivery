@@ -5,6 +5,7 @@
 // the processor has to do the drawing. One unit on the canvas is one tile, unless it says pixels.
 
 import { EV, COLORS, HATS, PLAY, FLOOR, WALL, BLAST_R, PAD_CD, PAD_CHASE, DROP_TIME, BELT_SPEED, NO_RETURN, SCAN_EVERY, GHOST_CLEAR } from '../../shared/const.js';
+import { themeOf, shadeOf, blocksOf } from './themes.js';
 import { BELT_X, BELT_Y, raycast, sees, visPoly } from '../../shared/level.js';
 
 const TAU = Math.PI * 2, TOP = -TAU / 4;
@@ -73,13 +74,12 @@ function paintBox(g) {
 function paintPad(g, name, hue) { disc(g, 0, 0, 0.62, hue, 0.05, PAPER); disc(g, 0, 0, 0.46, PAPER); disc(g, 0, 0, 0.36, null, 0.05, hue); letter(g, name, 0.5, hue, 0.03); }
 function paintPlate(g, n) { disc(g, 0, 0, 0.4, PAPER, 0.06); letter(g, n, 0.62, INK, 0.04); }
 
-/** Kraft card in its box on the blue table, with the walls' shadows on it. */
+/** The ground in its arena's colour, with the walls' shadows on it. */
 function paintFloor(g, L) {
+  const theme = themeOf(L);
   g.fillStyle = 'rgba(12, 26, 40, .4)';
   for (const kind of [FLOOR, WALL]) each(L, kind, (x, y) => g.fillRect(x + 0.35, y + 0.5, 1, 1));
-  each(L, FLOOR, (x, y) => { g.fillStyle = (x * 5 + y * 3) % 7 < 2 ? '#d3aa72' : KRAFT; g.fillRect(x, y, 1, 1); });
-  g.fillStyle = 'rgba(125, 90, 48, .1)';
-  for (let y = 0; y < L.h; y += 0.25) g.fillRect(0, y, L.w, 0.05); // the ribs of the card
+  each(L, FLOOR, (x, y) => { g.fillStyle = theme.floor; g.fillRect(x, y, 1, 1); if ((x + y) & 1) { g.fillStyle = 'rgba(255, 255, 255, .1)'; g.fillRect(x, y, 1, 1); } });
   each(L, FLOOR, (x, y) => {
     const d = L.belt[y * L.w + x], along = BELT_X[d] !== 0;
     if (d) { bar(g, x, y, 1, 1, RUBBER); for (const s of [0, 0.94]) bar(g, along ? x : x + s, along ? y + s : y, along ? 1 : 0.06, along ? 0.06 : 1, DARK); }
@@ -91,11 +91,12 @@ function paintFloor(g, L) {
 
 /** Corrugated walls: a strip of their near side, pale tops, dark cut edges, and a stencil where there is room for one. */
 function paintWalls(g, L) {
+  const theme = themeOf(L), blocks = blocksOf(L), card = theme.face === 'card', of = (list, x, y) => shadeOf(list, blocks[y * L.w + x]);
   each(L, WALL, (x, y) => {
     if (wall(L, x, y + 1)) return;
-    bar(g, x, y + 1, 1, 0.2, DEEP); for (let i = 0.06; i < 1; i += 0.2) bar(g, x + i, y + 1, 0.08, 0.2, '#a27d50');
+    bar(g, x, y + 1, 1, 0.2, of(theme.side, x, y)); g.fillStyle = 'rgba(0, 0, 0, .3)'; g.fillRect(x, y + 1, 1, 0.2);
   });
-  each(L, WALL, (x, y) => bar(g, x, y, 1, 1, LIGHT));
+  each(L, WALL, (x, y) => bar(g, x, y, 1, 1, of(theme.wall, x, y)));
   g.lineCap = 'square'; g.beginPath();
   each(L, WALL, (x, y) => {
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -104,7 +105,8 @@ function paintWalls(g, L) {
       g.moveTo(cx - dy * 0.455, cy - dx * 0.455); g.lineTo(cx + dy * 0.455, cy + dx * 0.455);
     }
   });
-  ink(g, null, 0.09, DEEP);
+  ink(g, null, 0.09, theme.trim);
+  if (!card) return;
   const room = (x, y, w) => { for (let i = 0; i < w * 2; i++) if (!wall(L, x + i % w, y + (i / w | 0))) return false; return true; };
   g.globalAlpha = 0.5;
   each(L, WALL, (x, y) => {
@@ -261,7 +263,7 @@ export class Flat {
     this.camera(view);
     const { g, k, ox, oy } = this, art = this.arena(L);
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.lineJoin = 'round'; g.lineCap = 'butt'; g.setLineDash(SOLID);
-    g.fillStyle = TABLE; g.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    g.fillStyle = view.level ? themeOf(view.level).sky : TABLE; g.fillRect(0, 0, this.canvas.width, this.canvas.height);
     g.drawImage(art.floor, ox - k, oy - k);
     g.setTransform(k, 0, 0, k, ox, oy);
     this.floor(view, art);

@@ -10,7 +10,8 @@ public/js/shared/   the game itself: runs in a browser and in Node, no DOM
 public/js/client/   one player's page
   main.js    loop, sessions, phone   world.js  snapshots -> `view`          store.js  what this device remembers
   net/       solo.js ws.js room.js mesh.js: ways to reach a referee; online.js picks one, and knows the address to invite people to
-  gfx/       index.js camera + order, gl.js helpers, fog.js, arena.js, movers.js, fx.js, labels.js, flat.js (2D fallback)
+  gfx/       index.js camera + order, gl.js helpers, fog.js, arena.js, movers.js, fx.js, labels.js, flat.js (2D fallback),
+             themes.js colours of each arena, decor.js how its ground, walls and surroundings are painted
   hud.js input.js  over the arena during a match        screens.js  menus        audio.js  sound
 server/server.js    the same referee behind WebSockets, plus the files
 ```

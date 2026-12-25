@@ -9,6 +9,8 @@
 //
 // Nothing is created while a match runs: everything is built and drawn once during loading.
 
+import { hex } from './gl.js';
+import { themeOf } from './themes.js';
 import { Fog } from './fog.js';
 import { Arena } from './arena.js';
 import { Movers } from './movers.js';
@@ -54,7 +56,7 @@ export class Gfx {
     const { gl } = this;
     gl.clearColor(0.13, 0.22, 0.34, 1);
     gl.frontFace(gl.CCW); gl.cullFace(gl.BACK); gl.depthFunc(gl.LEQUAL);
-    this.frame.L = null; this.layers = []; this.warm = 0; this.ready = false;
+    this.sky = [0.13, 0.22, 0.34]; this.frame.L = null; this.layers = []; this.warm = 0; this.ready = false;
     // One part per frame: shaders take a phone a moment, and a tap on Play should not have to wait for all of them.
     this.parts = [
       () => { this.fog = new Fog(gl); },
@@ -73,7 +75,7 @@ export class Gfx {
 
   enter(L) {
     if (this.frame.L === L) return;
-    this.frame.L = L;
+    this.frame.L = L; this.sky = hex(themeOf(L).sky);
     this.fog.level(L);
     for (const l of this.layers) l.level?.(L);
   }
@@ -165,7 +167,7 @@ export class Gfx {
     f.fog = this.fog.tex;
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.depthMask(true);
-    gl.clearColor(0.13, 0.22, 0.34, 1);
+    gl.clearColor(...this.sky, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     this.arena.draw(f);
     this.fx.under(f);
