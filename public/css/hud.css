@@ -1,0 +1,255 @@
+/* Everything over the arena during a match: #controls (input.js) and #hud (hud.js).
+   While a match runs only transform and opacity change. Paper and ink on cardboard; red means bomb.
+   Everything lies over a canvas, so each piece gets a small compositor layer of its own (will-change on the outermost
+   part that is no bigger than what it shows), and shapes are clipped inside a layer, never the layer itself: a clipped
+   layer costs the phone an extra pass. */
+
+:root { --k: 1; --bar: 64px; } /* --k: size of the controls, set by input.js from the short side of the screen */
+@media (max-height: 540px) and (orientation: landscape) { :root { --bar: 44px; } }
+
+:where(#controls, #hud) i { display: block; font-style: normal; }
+
+/* === controls ====================================================================================== */
+#controls { overflow: hidden; }
+#controls > * { pointer-events: none; }
+#controls .roof { position: absolute; top: 0; left: 0; width: 1px; height: calc(var(--bar) + var(--top)); }
+#controls:not([data-stage="play"]) .stick, #controls:not([data-stage="play"]) .key:not(.pause) { display: none; }
+#controls[data-stage=""] .key, #controls:not([data-stage]) .key { display: none; }
+
+/* --- the stick: a ring that says "thumb here", and goes where the thumb goes --- */
+.stick { position: absolute; width: 0; height: 0; left: calc(84px + var(--left)); bottom: calc(120px + var(--bottom)); }
+.swap .stick { left: auto; right: calc(84px + var(--right)); }
+#controls:not([data-device="touch"]) .stick { display: none; }
+.stick i { position: absolute; border-radius: 50%; will-change: transform, opacity; transition: opacity .12s, transform .16s ease-out; }
+.stick .ring { width: 116px; height: 116px; left: -58px; top: -58px; border: 3px solid var(--paper); box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px var(--ink); opacity: .5; }
+.stick .knob { width: 54px; height: 54px; left: -27px; top: -27px; background: var(--paper); border: 3px solid var(--ink); opacity: .55; }
+.stick.on i { transition: opacity .12s; }
+.stick.on .ring { opacity: .35; }
+.stick.on .knob { opacity: .8; }
+
+/* --- buttons: thick discs of card in the corner under the other thumb --- */
+.key { --face: var(--paper); --edge: #a4977a; --on: var(--ink); --d: calc(var(--size) * var(--k) * var(--f, 1));
+  position: absolute; width: var(--d); height: var(--d); color: var(--on); font-weight: 700; line-height: 1; will-change: transform;
+  right: calc(var(--x) * var(--k) * var(--f, 1) - var(--d) / 2 + var(--right)); bottom: calc(var(--y) * var(--k) * var(--f, 1) - var(--d) / 2 + var(--bottom)); }
+.swap .key { right: auto; left: calc(var(--x) * var(--k) * var(--f, 1) - var(--d) / 2 + var(--left)); }
+#controls:not([data-device="touch"]) .key { --f: .82; } /* only a reminder of what is ready when keys do the work */
+.key.dash { --size: 92px; --x: 64px; --y: 94px; font-size: 18px; }
+.key.decoy { --size: 64px; --x: 156px; --y: 62px; font-size: 14px; }
+.key.use { --size: 76px; --x: 60px; --y: 200px; font-size: 16px; }
+.key .foot, .key .cap { position: absolute; inset: 0; border: 3px solid var(--ink); border-radius: 50%; }
+.key .foot { background: var(--edge); transform: translateY(6px); }
+.key .cap { background: #b3a588; transition: transform .05s; will-change: transform; }
+.key .fill { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; transition: opacity .1s; }
+.key .fill i { position: absolute; inset: -1px; background: var(--face); will-change: transform; }
+.key .face { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1px; transition: opacity .1s; }
+.key svg { display: block; fill: currentColor; width: calc(var(--d) * .43); height: calc(var(--d) * .43); }
+.key.down .cap { transform: translateY(5px); }
+.key[data-state="wait"] .face, .key[data-state="off"] .face { opacity: .5; }
+.key[data-state="off"] .fill { opacity: 0; }
+
+/* The button that depends on where you are: a quiet hole until there is a door or a strip of tape. */
+.use .cap { background: var(--face); }
+.use .face { opacity: 0; transition: none; } /* picture and colour change in one go */
+.use[data-kind="lock"], .use[data-kind="set"] { --face: var(--blue); --edge: #17365e; --on: #fff; }
+.use[data-kind="arm"] { --face: #f2b632; --edge: #a37414; }
+.use[data-kind="lock"] .lock, .use[data-kind="arm"] .arm, .use[data-kind="set"] .set { opacity: 1; }
+.use[data-kind="set"] .cap { transform: translateY(5px); }
+.use[data-kind=""] .foot { opacity: 0; }
+.use[data-kind=""] .cap { background: rgb(27 26 23 / .22); border: 3px dashed rgb(251 246 234 / .5); }
+
+.key kbd { display: none; position: absolute; left: 50%; top: calc(100% - 4px); transform: translateX(-50%); }
+#controls:not([data-device="touch"]) .key:not(.pause) kbd { display: block; }
+.use[data-kind=""] kbd { opacity: .5; }
+:where(#controls, #hud) kbd { padding: 3px 7px 4px; border-radius: 5px; background: var(--ink); color: var(--paper); font: 700 13px/1 var(--ui); white-space: nowrap; }
+
+.key.pause { --f: 1; --k: 1; --size: 44px; top: calc(var(--bar) + var(--top) + 36px); bottom: auto; right: calc(20px + var(--right)); }
+.swap .key.pause { right: auto; left: calc(20px + var(--left)); }
+.key.pause .foot { transform: translateY(3px); }
+.key.pause .cap { background: var(--paper); }
+.key.pause.down .cap { transform: translateY(3px); }
+.key.pause svg { width: 24px; height: 24px; }
+.key.pause[data-kind="pause"] .leave, .key.pause[data-kind="leave"] .pause { display: none; }
+
+/* Where a knocked-out courier meddled. */
+.mark { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.mark i { position: absolute; left: -40px; top: -40px; width: 80px; height: 80px; border-radius: 50%; border: 5px solid var(--paper); box-shadow: 0 0 0 3px var(--ink), inset 0 0 0 3px var(--ink); opacity: 0; }
+
+/* First match: this one, now. */
+.key.teach { isolation: isolate; }
+.key.teach::after { content: ""; position: absolute; z-index: -1; inset: -9px; border-radius: 50%; border: 5px solid var(--paper); box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px var(--ink); animation: teach 1s ease-in-out infinite alternate; }
+.stick.teach:not(.on) .knob { animation: thumb 2.2s ease-in-out infinite; opacity: .95; }
+.stick.teach:not(.on) .ring { opacity: .8; }
+.calm .key.teach::after, .calm .stick.teach .knob { animation: none; }
+@keyframes teach { from { transform: scale(.98); } to { transform: scale(1.12); } }
+@keyframes thumb { 0%, 12% { transform: none; } 26%, 40% { transform: translate(38px, -14px); } 62%, 78% { transform: translate(-32px, -26px); } 100% { transform: none; } }
+
+/* === hud =========================================================================================== */
+#hud { overflow: hidden; }
+#hud > p { font-weight: 700; }
+
+/* --- hazard tape round the screen while I carry a bomb --- */
+.frame { position: absolute; inset: -8px; opacity: 0; transition: transform .16s ease-out; }
+.frame.on { opacity: 1; }
+.frame i { position: absolute; will-change: transform; }
+.frame i:nth-child(-n+2) { left: 0; right: 0; height: 26px; }
+.frame i:nth-child(n+3) { top: 0; bottom: 0; width: 26px; }
+.frame i:nth-child(1) { top: 0; }
+.frame i:nth-child(2) { bottom: 0; }
+.frame i:nth-child(3) { left: 0; }
+.frame i:nth-child(4) { right: 0; }
+.frame i::before { content: ""; position: absolute; inset: 0; border: 0 solid var(--red); background: repeating-linear-gradient(-45deg, var(--ink) 0 13px, var(--paper) 13px 26px); }
+.frame i:nth-child(1)::before { border-bottom-width: 3px; clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 100%, 26px 100%); }
+.frame i:nth-child(2)::before { border-top-width: 3px; clip-path: polygon(26px 0, calc(100% - 26px) 0, 100% 100%, 0 100%); }
+.frame i:nth-child(3)::before { border-right-width: 3px; clip-path: polygon(0 0, 100% 26px, 100% calc(100% - 26px), 0 100%); }
+.frame i:nth-child(4)::before { border-left-width: 3px; clip-path: polygon(0 26px, 100% 0, 100% 100%, 0 calc(100% - 26px)); }
+
+/* --- the bar: who is left, and how long --- */
+.bar { position: absolute; top: 0; left: 0; right: 0; height: calc(var(--bar) + var(--top)); padding: var(--top) calc(8px + var(--right)) 0 calc(8px + var(--left)); display: flex; justify-content: center; align-items: flex-start; gap: 7px; will-change: transform; }
+.clock { position: relative; flex: none; width: 62px; height: 58px; margin-top: -4px; padding-top: 7px; display: flex; justify-content: center; background: var(--paper); color: var(--ink);
+  border: 3px solid var(--ink); border-radius: 0 0 9px 9px; font: 900 47px/44px var(--stencil); transition: transform .2s; transform-origin: 50% 0; }
+.clock b { width: .53em; text-align: center; font-weight: 900; } /* the stencil digits differ in width; the clock must not dance */
+.clock b.none, .clock b .four, .clock b.is4 span { display: none; }
+.clock b.is4 .four { display: inline-block; }
+.four { width: .53em; height: .81em; fill: currentColor; vertical-align: baseline; }
+.clock .run { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: var(--paper-dark); overflow: hidden; border-radius: 0 0 5px 5px; }
+.clock .run i { height: 100%; background: var(--ink); transform-origin: 0 50%; }
+.clock.late { background: var(--ink); color: var(--paper); transform: scale(1.18); }
+.clock.late .run { background: #55514a; }
+.clock.late .run i { background: var(--paper); }
+
+.side { flex: 1 1 0; display: flex; gap: 3px; padding-top: 7px; }
+.side:first-child { justify-content: flex-end; }
+.head { --h: min(38px, calc((50vw - 46px) / var(--n) - 3px)); position: relative; flex: none; width: var(--h); height: var(--h); }
+.head .disc { position: absolute; inset: 0; border-radius: 50%; background: var(--c); border: 2px solid var(--ink); overflow: hidden; transition: transform .2s, opacity .2s; }
+.head.me .disc { box-shadow: 0 0 0 2.5px #fff, 0 0 0 4px var(--ink); }
+.head img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.head > svg { position: absolute; fill: none; stroke-linecap: round; opacity: 0; overflow: visible; }
+.head .cross { inset: 6%; width: 88%; height: 88%; }
+.head .cross path { stroke: var(--paper); stroke-width: 7; }
+.head .cross path + path { stroke: var(--red); stroke-width: 4; }
+.head[data-left="0"] .disc { opacity: .4; transform: scale(.86); }
+.head[data-left="0"] .cross { opacity: 1; }
+.head .bomb { width: 62%; min-width: 17px; right: -16%; bottom: -26%; transition: transform .16s, opacity .1s; transform: scale(.2); }
+.head .bomb circle { fill: var(--ink); }
+.head .bomb .halo { stroke: var(--paper); stroke-width: 5.5; }
+.head .bomb .fuse { stroke: var(--ink); stroke-width: 2.6; }
+.head .bomb .spark { fill: var(--red); stroke: var(--paper); stroke-width: 1.2; }
+.head[data-bomb="on"] .bomb { opacity: 1; transform: none; }
+.head[data-bomb="due"] .bomb { opacity: .6; transform: scale(.75); }
+/* Two stamps each in matches of two or three. */
+.lives { display: none; }
+[data-stamps="2"] .head { margin-left: 28px; }
+[data-stamps="2"] .lives { display: grid; gap: 1px; position: absolute; right: calc(100% + 3px); top: 50%; transform: translateY(-50%); }
+.lives svg { display: block; width: 17px; height: 20px; transition: opacity .2s; }
+.lives .edge { fill: var(--paper); }
+.lives .holes { fill: none; stroke: var(--ink); stroke-width: 3.2; stroke-linecap: round; stroke-dasharray: 0 4; }
+.lives .pic { fill: var(--blue); }
+.head[data-left="1"] .lives svg:last-child, .head[data-left="0"] .lives svg { opacity: .25; }
+
+/* --- one line of news --- */
+.news { position: absolute; top: calc(var(--bar) + var(--top) + 3px); left: 50%; max-width: calc(100% - 20px); padding: 4px 16px 5px; transform: translate(-50%, -8px); opacity: 0; transition: transform .12s, opacity .12s; will-change: transform, opacity;
+  color: var(--paper); font-size: 17px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.news::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--ink); clip-path: polygon(0 0, 5px 25%, 0 50%, 5px 75%, 0 100%, 100% 100%, calc(100% - 5px) 75%, 100% 50%, calc(100% - 5px) 25%, 100% 0); }
+.news.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* --- big, short, and only for me --- */
+.say { position: absolute; left: 0; right: 0; margin: 0 auto; width: max-content; max-width: calc(100% - 24px); top: calc(var(--bar) + var(--top) + min(66px, 6.5vh)); padding: 8px 18px 10px; text-align: center; opacity: 0; transform: rotate(-4deg); transition: opacity .14s; will-change: transform, opacity;
+  background: var(--paper); border: 4px solid var(--ink); border-radius: 8px; box-shadow: 0 5px 0 rgb(12 26 40 / .4); }
+.say.on { opacity: 1; transition: none; }
+.say.low { top: auto; bottom: calc(316px * var(--k) + var(--bottom)); } /* below my courier when I stand at the upper rim */
+.say b { display: block; font: 900 min(44px, 11vw)/1 var(--stencil); }
+.say span { display: block; margin-top: 3px; font-weight: 700; font-size: 18px; line-height: 1.15; }
+.say[data-tone="mail"] { background: var(--red); color: #fff; }
+.say[data-tone="done"] { color: var(--blue); }
+.say[data-tone="done"] span { color: var(--ink); }
+
+/* --- 3, 2, 1 --- */
+.count { position: absolute; top: calc(var(--bar) + var(--top) + 4px); left: 0; right: 0; display: grid; justify-items: center; opacity: 0; transition: opacity .15s; }
+.count.on { opacity: 1; }
+.count.low { top: auto; bottom: calc(275px * var(--k) + var(--bottom)); }
+.count p { max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 13px 5px; background: var(--paper); border: 3px solid var(--ink); border-radius: 6px; font-weight: 700; font-size: 21px; line-height: 1.15; }
+.count[data-mine="true"] p { background: var(--red); color: #fff; }
+.count b { position: relative; margin-top: 8px; font: 900 min(150px, 14vh)/.95 var(--stencil); color: var(--paper); will-change: transform, opacity; }
+.count b::before { content: attr(data-text); position: absolute; z-index: -1; inset: 0; -webkit-text-stroke: 14px var(--ink); } /* the outline goes behind: paint-order is too new for some phones */
+
+/* --- a hint, or what is wrong, just above the thumbs --- */
+.hint { position: absolute; left: 16px; right: 16px; margin: 0 auto; width: max-content; max-width: calc(100% - 32px); bottom: calc(262px * var(--k) + var(--bottom)); padding: 7px 14px 9px; opacity: 0; transform: translateY(8px); transition: transform .14s, opacity .14s; will-change: transform, opacity;
+  background: var(--paper); border: 3px solid var(--ink); border-radius: 8px; font-size: 20px; line-height: 1.15; text-align: center; }
+.hint.on { opacity: 1; transform: none; }
+.hint[data-at="stick"], .swap .hint[data-at="dash"], .swap .hint[data-at="use"] { margin-left: 0; margin-right: auto; }
+.swap .hint[data-at="stick"], .hint[data-at="dash"], .hint[data-at="use"] { margin-left: auto; margin-right: 0; }
+.hint[data-at="stick"] { bottom: calc(194px + var(--bottom)); }
+.hint[data-at="note"] { background: var(--ink); color: var(--paper); font-size: 18px; }
+
+/* --- knocked out: whom you are watching, and above it for a few seconds what happened --- */
+.card { position: absolute; left: calc(12px + var(--left)); right: calc(12px + var(--right)); bottom: calc(14px + var(--bottom)); max-width: 420px; margin: 0 auto; border-radius: 8px; box-shadow: 0 6px 0 rgb(12 26 40 / .35);
+  opacity: 0; visibility: hidden; transform: translateY(24px); transition: transform .18s ease-out, opacity .12s, visibility 0s .18s; touch-action: none; }
+.card.on { opacity: 1; visibility: visible; transform: none; transition: transform .18s ease-out, opacity .12s; pointer-events: auto; }
+.card, .card .why { background: var(--paper); border: 3px solid var(--ink); }
+.card > div { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
+.card .cam + .more { border-top: 3px solid var(--ink); }
+.card .why { position: absolute; left: -3px; right: -3px; bottom: calc(100% - 3px); border-radius: 8px 8px 0 0; transition: opacity .2s, visibility .2s; }
+.card:not(.brief) { border-top-left-radius: 0; border-top-right-radius: 0; }
+.card.brief .why { opacity: 0; visibility: hidden; }
+.card strong { font-size: 20px; line-height: 1.15; }
+.card .place { flex: none; padding: 1px 9px 4px; border: 4px solid; border-radius: 7px; color: var(--red); text-align: center; transform: rotate(-5deg); }
+.card .place b { display: block; font: 900 40px/1 var(--stencil); }
+.card .place small { display: block; color: inherit; font-weight: 700; font-size: 14px; line-height: 1; }
+.card .place.none { display: none; }
+.card .cam > span { flex: none; display: flex; gap: 8px; }
+.card .cam p { font-size: 14px; line-height: 1.15; color: var(--ink-soft); }
+.card .cam strong { display: block; color: var(--ink); }
+.card .cam .who { display: inline-block; margin-right: 7px; font-size: 15px; }
+.card .cam button { width: 50px; height: 44px; margin-bottom: 4px; display: grid; place-content: center; border-radius: 7px; background: var(--paper-dark); box-shadow: 0 4px 0 #b9ac90; }
+.card .cam button:active { transform: translateY(3px); box-shadow: 0 1px 0 #b9ac90; }
+.card .cam svg { width: 24px; height: 24px; }
+.card .more { flex-wrap: wrap; padding-bottom: 12px; }
+.card .btn { min-height: 46px; padding: 6px 18px 8px; }
+.card kbd:empty, .card[data-solo="false"] .btn, .card[data-solo="false"][data-more=""] .more { display: none; }
+.card .gauge { display: none; flex: 1 0 100%; height: 8px; margin-top: -4px; background: var(--paper-dark); border-radius: 4px; overflow: hidden; }
+.card[data-more="meddle"] .gauge { display: block; }
+.card[data-more="meddle"][data-able="false"] .more p { opacity: .5; }
+.card .gauge i { height: 100%; background: var(--ink); transform-origin: 0 50%; }
+.swap .card .cam, .swap .card .more { flex-direction: row-reverse; } /* never under the thumb that was hammering DASH */
+.swap .card .cam p { text-align: right; }
+
+.veil { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; padding: 16px 26px 19px; background: var(--paper); border: 4px solid var(--ink); border-radius: 8px; font-size: 26px; visibility: hidden; }
+.veil.on { visibility: visible; }
+
+@media (min-width: 900px) and (min-height: 541px) {
+  :root { --bar: 72px; }
+  .clock { width: 72px; height: 68px; font-size: 57px; line-height: 53px; }
+  .head { --h: 44px; }
+}
+
+/* No room to pile things up: the number goes beside its label. */
+@media (max-height: 720px) {
+  .count { grid-auto-flow: column; justify-content: center; align-items: center; gap: 12px; }
+  .count p { order: 2; max-width: calc(100vw - 74px); }
+  .count b { font-size: 78px; margin: 0; }
+  .count b::before { -webkit-text-stroke-width: 10px; }
+}
+
+@media (orientation: landscape) {
+  .hint[data-at=""], .hint[data-at="note"] { bottom: calc(24px + var(--bottom)); }
+  .count.low, .say.low { bottom: calc(80px + var(--bottom)); }
+  .card { right: auto; width: 350px; }
+  .swap .card { right: calc(12px + var(--right)); left: auto; }
+  .card.on + .hint { margin-right: var(--right); } /* beside the card, not across it */
+  .swap .card.on + .hint { margin-right: auto; margin-left: var(--left); }
+}
+
+/* A phone held sideways: the middle stays free. */
+@media (max-height: 540px) and (orientation: landscape) {
+  .clock { height: 45px; width: 54px; padding-top: 5px; font-size: 36px; line-height: 33px; }
+  .side { padding-top: 6px; }
+  .head { --h: 30px; }
+  .key.pause { top: calc(20px + var(--top)); }
+  .news { top: calc(var(--bar) + var(--top) + 6px); font-size: 16px; }
+  .say { top: calc(var(--bar) + var(--top) + 6px); padding: 5px 16px 7px; }
+  .say b { font-size: 34px; }
+  .say span { font-size: 16px; margin: 0; }
+  .hint { max-width: 340px; }
+  .card { width: min(300px, 44vw); }
+  .card strong { font-size: 18px; }
+}

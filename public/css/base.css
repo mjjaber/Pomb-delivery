@@ -1,0 +1,117 @@
+/* Bomb Delivery: the look every screen shares.
+   Everything is packing material. Paper shipping labels carry the words, kraft cardboard and tape hold them,
+   postal blue is the table underneath, and stamp red means bomb (and the one button that matters most). */
+
+@font-face { font-family: "Big Shoulders Stencil"; src: url("../fonts/stencil-900.woff2") format("woff2"); font-weight: 900; font-display: swap; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url("../fonts/barlow-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url("../fonts/barlow-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+:root {
+  color-scheme: light;
+  --kraft: #cfa46a; --kraft-light: #e3c08c; --kraft-dark: #a97c46; --kraft-deep: #7d5a30;
+  --ink: #1b1a17; --ink-soft: #57524a; --paper: #fbf6ea; --paper-dark: #ece3cf;
+  --blue: #2b5a94; --blue-deep: #1f3a5f; --table: #274b6d; --table-dark: #1c3853;
+  --red: #d2362a; --red-deep: #96211a; --go: #1f8a4c;
+  --stencil: "Big Shoulders Stencil", "Arial Narrow", Impact, sans-serif;
+  --ui: "Barlow Semi Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
+  --top: env(safe-area-inset-top, 0px); --right: env(safe-area-inset-right, 0px);
+  --bottom: env(safe-area-inset-bottom, 0px); --left: env(safe-area-inset-left, 0px);
+}
+
+* { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+
+html, body {
+  position: fixed; inset: 0; height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none;
+  background: var(--table); color: var(--ink);
+  font: 600 17px/1.35 var(--ui); font-variant-numeric: tabular-nums;
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+
+#stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; opacity: 0; transition: opacity .5s; }
+#stage.lit { opacity: 1; }
+#controls { position: absolute; inset: 0; touch-action: none; }
+.zoomed #stage, .zoomed #controls { touch-action: pinch-zoom; } /* two fingers must be able to undo what two fingers did */
+#hud { position: absolute; inset: 0; pointer-events: none; }
+#screens { position: absolute; inset: 0; pointer-events: none; }
+#screens > * { pointer-events: auto; }
+
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1, h2, .stencil { font-family: var(--stencil); font-weight: 900; line-height: .92; letter-spacing: .005em; }
+h2 { font-size: 34px; }
+h3 { font-size: 20px; font-weight: 700; line-height: 1.15; }
+small, .small { font-size: 15px; line-height: 1.35; color: var(--ink-soft); }
+b, strong { font-weight: 700; }
+
+/* --- buttons: a thick piece of card you press down ------------------------------------------------- */
+button, .btn { font: inherit; color: inherit; }
+button { appearance: none; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; touch-action: manipulation; }
+.btn {
+  --face: var(--paper); --edge: #b9ac90; --on: var(--ink);
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 52px; padding: 8px 20px 10px; border-radius: 8px;
+  background: var(--face); color: var(--on); box-shadow: 0 5px 0 var(--edge);
+  font-weight: 700; font-size: 20px; line-height: 1.1; text-align: center; text-decoration: none;
+  transition: transform .06s, box-shadow .06s;
+}
+.btn:active, .btn.down { transform: translateY(4px); box-shadow: 0 1px 0 var(--edge); }
+.btn.main { --face: var(--red); --edge: var(--red-deep); --on: #fff; }
+.btn.blue { --face: var(--blue); --edge: #1b3d68; --on: #fff; }
+.btn.kraft { --face: var(--kraft-light); --edge: var(--kraft-dark); }
+.btn.big { min-height: 72px; font-size: 32px; padding: 8px 28px 12px; border-radius: 10px; box-shadow: 0 7px 0 var(--edge); }
+.btn.big:active { transform: translateY(6px); }
+.btn.wide { width: 100%; }
+.btn[disabled] { --face: var(--paper-dark); --edge: #cfc4aa; --on: #7b7364; cursor: default; transform: none; }
+.btn svg { width: 24px; height: 24px; flex: none; }
+.btn.icon { width: 52px; padding: 0; }
+@media (hover: hover) and (pointer: fine) { /* a mouse: what it points at shows it (shade, not movement: a button that moves away from under the arrow flickers) */
+  :is(.btn, .hat, .swatch, .close, .link, .arenas button, .step button, .seg button, .cam button):hover:not([disabled], [aria-pressed="true"]) { background-image: linear-gradient(rgb(27 26 23 / .1) 0 100%); }
+}
+.link { min-height: 44px; padding: 0 8px; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+:focus { outline: none; }
+.picking :is(button, input):focus, :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 3px var(--paper); }
+
+/* --- a shipping label: ruled, black on white, stuck on slightly wrong ------------------------------- */
+.label { background: var(--paper); border: 3px solid var(--ink); border-radius: 6px; box-shadow: 0 6px 0 rgb(12 26 40 / .35); }
+.label > * { padding: 12px 16px; }
+.label > * + * { border-top: 3px solid var(--ink); }
+.label .bars { height: 40px; padding: 0; margin: 8px 16px; border: 0;
+  background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 5px, var(--ink) 5px 9px, transparent 9px 11px, var(--ink) 11px 12px, transparent 12px 17px, var(--ink) 17px 20px, transparent 20px 22px); }
+
+/* --- a cardboard panel, tape across the top --------------------------------------------------------- */
+.box { position: relative; background: var(--kraft-light); border-radius: 6px; padding: 20px 16px 16px;
+  box-shadow: inset 0 0 0 2px #c79f68, inset 0 -5px 0 #c79f68, 0 6px 0 rgb(12 26 40 / .35); }
+.tape { display: block; background: #b98f57; color: #4a3417; font-weight: 700; padding: 4px 14px;
+  clip-path: polygon(0 0, 1.2% 25%, 0 50%, 1.2% 75%, 0 100%, 100% 100%, 98.8% 75%, 100% 50%, 98.8% 25%, 100% 0); }
+
+/* --- a rubber stamp ---------------------------------------------------------------------------------- */
+.stamp { display: inline-block; font-family: var(--stencil); font-weight: 900; line-height: 1; color: var(--red);
+  border: 4px solid currentColor; border-radius: 8px; padding: 6px 12px 7px; transform: rotate(-6deg); }
+
+/* --- picking things ------------------------------------------------------------------------------------ */
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); gap: 4px; padding: 4px; background: var(--paper-dark); border-radius: 9px; }
+.seg button { min-height: 44px; padding: 0 8px; border-radius: 6px; font-weight: 700; font-size: 17px; color: var(--ink-soft); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.step { display: inline-grid; grid-template-columns: 48px 56px 48px; align-items: center; background: var(--paper-dark); border-radius: 9px; }
+.step button { height: 48px; font-size: 28px; line-height: 1; font-weight: 700; }
+.step button[disabled] { opacity: .3; }
+.step output { text-align: center; font-size: 26px; font-weight: 700; }
+.switch { position: relative; flex: none; width: 60px; height: 34px; border-radius: 17px; background: #b7ab93; transition: background .12s; }
+.switch::after { content: ""; position: absolute; left: 4px; top: 4px; width: 26px; height: 26px; border-radius: 50%; background: var(--paper); transition: transform .12s; }
+.switch[aria-checked="true"] { background: var(--ink); }
+.switch[aria-checked="true"]::after { transform: translateX(26px); }
+.switch::before { content: ""; position: absolute; inset: -6px; } /* 46 px to hit */
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
+input[type="text"] { width: 100%; min-height: 52px; padding: 8px 12px; border: 3px solid var(--ink); border-radius: 6px; background: #fff; color: var(--ink);
+  font: 700 22px/1.2 var(--ui); -webkit-user-select: text; user-select: text; }
+input::placeholder { color: #8d8576; }
+.who { display: inline-block; width: 1em; height: 1em; border-radius: 50%; box-shadow: 0 0 0 2px var(--ink); flex: none; } /* a courier's colour, set with background */
+
+/* Anything longer than the screen scrolls inside this, never the page. */
+.scroll { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
