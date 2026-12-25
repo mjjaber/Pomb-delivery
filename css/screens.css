@@ -35,7 +35,7 @@
 .facts dd { font-size: min(18px, 5vw); line-height: 1.15; white-space: nowrap; }
 .parcel > .stamp { position: absolute; right: 10px; bottom: 91px; padding: 4px 10px 5px; font-size: 26px; transform: rotate(-7deg); animation: thump .2s .3s ease-in backwards; }
 .menu { width: var(--label); min-width: min(100%, 330px); display: grid; gap: 14px; }
-.menu .big { min-height: 84px; font-size: 38px; }
+.menu .big { min-height: 84px; font: 900 52px/1 var(--stencil); letter-spacing: .02em; text-shadow: 0 3px 0 rgb(80 10 5 / .55); }
 .menu .blue { min-height: 58px; }
 .trio { display: grid; grid-template-columns: 1fr auto 52px; gap: 10px; }
 .trio .btn { font-size: 18px; padding: 6px 12px 8px; }
@@ -82,11 +82,13 @@
 
 /* --- arenas as floor plans -------------------------------------------------------------------------------- */
 section > .arenas { margin-top: 6px; }
-.arenas { display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 8px; }
-.arenas button { display: grid; grid-template-rows: 62px 1fr; justify-items: center; align-items: center; gap: 4px; padding: 7px 3px 6px; border-radius: 7px; background: var(--paper-dark); font-size: 14px; font-weight: 700; line-height: 1.05; color: var(--ink-soft); }
-.arenas button[aria-pressed="true"] { background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 3px var(--ink); }
-.plan { display: block; max-width: 100%; height: 62px; border-radius: 2px; }
-.plan.any { display: grid; place-items: center; width: 48px; background: var(--kraft-light); color: var(--ink); font: 900 38px/1 var(--stencil); }
+.arenas { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
+.arenas button { display: grid; grid-template-rows: 86px auto; border: 3px solid var(--ink); border-radius: 9px; overflow: hidden; background: var(--paper); font-size: 14px; font-weight: 700; line-height: 1.05; box-shadow: 0 4px 0 rgb(27 26 23 / .3); transition: transform .08s; }
+.arenas button > span:last-child { padding: 5px 2px 6px; }
+.arenas button[aria-pressed="true"] { background: var(--ink); color: var(--paper); box-shadow: 0 0 0 4px var(--gold), 0 6px 0 3px rgb(27 26 23 / .3); transform: translateY(-2px); }
+.plan { display: block; width: 100%; height: 86px; padding: 6px; background: radial-gradient(circle at 35% 25%, rgb(255 255 255 / .28), transparent 70%), var(--sky); }
+.plan.any { display: grid; place-items: center; color: #fff; font: 900 50px/1 var(--stencil);
+  background: conic-gradient(from 20deg, #f0703a, #ffd23f, #57ad4e, #38c8ff, #7a43c9, #ff4fc3, #f0703a); text-shadow: 0 3px 0 var(--ink); }
 
 /* --- who: a staff pass ------------------------------------------------------------------------------------- */
 .pass { display: flex; align-items: center; gap: 14px; padding: 10px; background: var(--paper); border: 3px solid var(--ink); border-radius: 8px; }
@@ -227,6 +229,9 @@ claude-share { display: block; }
 @media (max-height: 560px) and (min-width: 600px) {
   .title { flex-direction: row; justify-content: center; align-items: center; gap: 24px; --label: min(46vw, 98vh); }
   .invite { --label: min(44vw, 88vh); }
+  .arenas { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .arenas button { grid-template-rows: 66px auto; font-size: 13px; }
+  .plan { height: 66px; padding: 5px; }
   .ticket .small { display: none; }
   .ticket > div { padding-block: 8px; gap: 6px; }
   .ticket .link { min-height: 28px; }

@@ -9,6 +9,7 @@
 import { program, fixed, vao, state, texture, Stream, rounded, COMMON, SHADOW, HEAD_H, HOLD_H, WALL_H } from './gl.js';
 import { solid, sees, visPoly } from '../../shared/level.js';
 import * as C from '../../shared/const.js';
+import { themeOf } from './themes.js';
 
 const { EV, BLAST_R } = C;
 const TAU = Math.PI * 2;
@@ -33,6 +34,17 @@ const length = (x, y) => Math.sqrt(x * x + y * y); // Math.hypot is ten times sl
 const CARD = 0, PEANUT = 1, STAR = 2, BURST = 3, STAMP = 4, STREAK = 5, STRAND = 6, SPLAT = 7;
 const RIM = 20;
 const FACE = 8, BEAM = 16; // pieces spin in the air unless they face the camera or stretch from here to there
+const PAD_LIGHT = [0x18b4ff, 0x35e070, 0xb060ff];
+const mod = (a, n) => a - Math.floor(a / n) * n;
+/** What drifts through an arena: how many, which way (tiles a second), how large, how fast it turns. */
+const AIR = {
+  dust: { n: 14, dx: 0.25, dy: 0.1, up: 0.1, sway: 0.3, size: 0.022, long: 1, spin: 0, kind: PEANUT + FACE, colors: [0xfff4d6] },
+  petals: { n: 24, dx: 0.7, dy: 0.35, up: -0.35, sway: 0.5, size: 0.055, long: 1.6, spin: 2.6, kind: SPLAT, colors: [0xffa9cb, 0xffffff, 0xffd1e4] },
+  snow: { n: 38, dx: 0.4, dy: 0.5, up: -0.8, sway: 0.35, size: 0.042, long: 1, spin: 0, kind: PEANUT + FACE, colors: [0xffffff] },
+  sparks: { n: 22, dx: 0.1, dy: -0.1, up: 0.5, sway: 0.2, size: 0.032, long: 1, spin: 0, kind: CARD + FACE, colors: [0xff6fd0, 0x40e8ff, 0xb58cff] },
+  embers: { n: 30, dx: 0.35, dy: -0.25, up: 0.9, sway: 0.4, size: 0.034, long: 1, spin: 0, kind: CARD + FACE, colors: [0xffb03a, 0xff6a1c, 0xffe08a] },
+  stars: { n: 20, dx: -0.2, dy: 0.08, up: 0.12, sway: 0.1, size: 0.05, long: 1, spin: 0, kind: STAR + FACE, colors: [0xffffff, 0x9fe6ff] },
+};
 const HAT = 32; // + index into C.HATS: flies like a piece, but is one of the printed pictures
 
 /** Any outline as exactly 20 points: the longest sides are split until there are enough. */
@@ -86,7 +98,8 @@ vec3 fire(float h, vec3 smoke) {
   return mix(c, vec3(1.0, 0.97, 0.88), smoothstep(0.72, 0.86, h));
 }
 // What is out of sight is darker, cooler and greyer, just as the arena shows it.
-vec3 dim(vec3 c, float lit) { return mix(mix(c, dot(c, vec3(0.30, 0.59, 0.11)) * vec3(0.80, 0.96, 1.28), 0.42) * 0.42, c, lit); }
+uniform vec3 uDark;
+vec3 dim(vec3 c, float lit) { return mix(mix(c, dot(c, vec3(0.30, 0.59, 0.11)) * uDark, 0.5) * 0.47, c, lit); }
 `;
 const SIGHT = `
 uniform sampler2D uFog; uniform vec2 uSize;
@@ -184,6 +197,20 @@ void main() {
   c.a *= vHow.x * smoothstep(0.0, 0.8, px) * inside.x * inside.y;
   o = vec4(c.rgb * c.a, c.a);
 }`;
+
+// Light on the floor from things that burn or glow: added to what is there, and only where one can see.
+const GLOW_VS = `
+in vec2 aQuad; in vec4 aAt; in vec4 aLook;
+uniform mat4 uVP; out vec2 vAt; out vec2 vPos; out vec3 vCol;
+${GLSL}
+void main() {
+  vAt = aQuad * 2.0 - 1.0; vPos = aAt.xy + vAt * aAt.z; vCol = rgb(aLook.x) * aAt.w;
+  gl_Position = uVP * vec4(vPos.x, ${(FLOOR + 0.015).toFixed(3)}, vPos.y, 1.0);
+}`;
+const GLOW_FS = `
+in vec2 vAt; in vec2 vPos; in vec3 vCol; out vec4 o;
+${SIGHT}
+void main() { float t = max(0.0, 1.0 - dot(vAt, vAt)); o = vec4(vCol * t * t * (0.15 + 0.85 * sight(vPos)), 0.0); }`;
 
 const BIT_VS = `
 in vec4 aS0; in vec4 aAt; in vec4 aHow; in vec4 aLook; in vec4 aS1; in vec4 aS2; in vec4 aS3;
@@ -399,6 +426,7 @@ export class Fx {
     this.pMark = program(gl, 'marks', MARK_VS, MARK_FS, ['aQuad', 'aAt', 'aLook', 'aUv']);
     this.pZone = program(gl, 'zones', ZONE_VS, ZONE_FS, ['aQuad', 'aSide', 'aMid', 'aLook']);
     this.pRing = program(gl, 'rings', RING_VS, RING_FS, ['aRim', 'aAt', 'aHow', 'aLook']);
+    this.pGlow = program(gl, 'glows', GLOW_VS, GLOW_FS, ['aQuad', 'aAt', 'aLook']);
     this.pBit = program(gl, 'bits', BIT_VS, BIT_FS, ['aS0', 'aAt', 'aHow', 'aLook', 'aS1', 'aS2', 'aS3']);
     this.pPuff = program(gl, 'puffs', PUFF_VS, PUFF_FS, ['aPos', 'aAt', 'aLook']);
 
@@ -413,6 +441,9 @@ export class Fx {
     this.zoneS = new Stream(gl, 12 * 900);
     this.zoneV = vao(gl, [[quad, 2, 0, [[0, 2, 0]]], [this.zoneS.b, 12, 1, [[1, 4, 0], [2, 4, 4], [3, 4, 8]]]]);
 
+    this.glowS = new Stream(gl, 8 * 40);
+    this.glowV = vao(gl, [[quad, 2, 0, [[0, 2, 0]]], [this.glowS.b, 8, 1, [[1, 4, 0], [2, 4, 4]]]]);
+
     const rim = [];
     for (let i = 0; i <= 48; i++) for (const s of [1, -1]) { const a = (i / 48) * TAU - Math.PI / 2; rim.push(Math.cos(a), Math.sin(a), s, i / 48); }
     this.rimN = rim.length / 4;
@@ -423,7 +454,7 @@ export class Fx {
     for (let i = 0; i <= RIM; i++) for (const s of SHAPES) fan.push(...(i ? s[i - 1] : [0, 0]));
     for (let i = 1; i <= RIM; i++) fanI.push(0, i, (i % RIM) + 1);
     this.fanN = fanI.length;
-    this.bitS = new Stream(gl, 12 * (LITTER + many + 160));
+    this.bitS = new Stream(gl, 12 * (LITTER + many + 160 + 40));
     this.bitV = vao(gl, [[fixed(gl, new Float32Array(fan)), 16, 0, [[0, 4, 0], [4, 4, 4], [5, 4, 8], [6, 4, 12]]],
       [this.bitS.b, 12, 1, [[1, 4, 0], [2, 4, 4], [3, 4, 8]]]], fixed(gl, new Uint16Array(fanI), gl.ELEMENT_ARRAY_BUFFER));
 
@@ -443,7 +474,7 @@ export class Fx {
     this.sweep();
   }
 
-  level() { this.sweep(); }
+  level(L) { this.dark = themeOf(L).dark; this.air = themeOf(L).air; this.sweep(); }
 
   /** A new match starts on a clean floor. */
   sweep() {
@@ -486,10 +517,58 @@ export class Fx {
       this.zoneS.send(); gl.bindVertexArray(this.zoneV);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.zoneS.n / 12);
     }
+    this.layGlows(v, f);
+    if (this.warm > 0) this.glow(0, 0, 0.001, 0.02, PAPER);
+    if (this.glowS.n) {
+      state(gl, { blend: 'add', write: false, cull: false });
+      this.use(this.pGlow, f); this.glowS.send(); gl.bindVertexArray(this.glowV);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.glowS.n / 8);
+      state(gl, { blend: true, write: false, cull: false });
+    }
     if (this.ringS.n) {
       this.use(this.pRing, f);
       this.ringS.send(); gl.bindVertexArray(this.ringV);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, this.rimN, this.ringS.n / 12);
+    }
+  }
+
+  /** One soft light on the floor. */
+  glow(x, y, reach, strength, color) {
+    const { a, n } = this.glowS;
+    if (n + 8 > a.length || strength < 0.01) return;
+    a[n] = x; a[n + 1] = y; a[n + 2] = reach; a[n + 3] = strength; a[n + 4] = color; a[n + 5] = a[n + 6] = a[n + 7] = 0;
+    this.glowS.n = n + 8;
+  }
+
+  /** Blasts, bombs that beat like a heart, dashes in their courier's colour, open pads. */
+  layGlows(v, f) {
+    const calm = f.calm ? 0.45 : 1, { glowS } = this;
+    glowS.n = 0;
+    for (const b of this.blasts) { const t = (v.now - b.t) / 0.7; if (t >= 0 && t < 1) this.glow(b.x, b.y, 3 + 3.4 * Math.sqrt(t), 1.05 * calm * (1 - t) * (1 - t), 0xff8a2a); }
+    for (const b of v.bombs) {
+      const c = b.on ? this.courier(v, b.show) : null; if (!c || c.vis <= 0) continue;
+      const beat = Math.exp(-Math.max(0, v.now - b.last) * 7) * (f.calm ? 0.4 : 1);
+      this.glow(c.x, c.y, 2.1 + 0.8 * beat, (0.2 + 0.22 * b.heat + 0.32 * beat) * c.vis, b.heat > 0.55 ? 0xff4a1c : 0xff9a35);
+    }
+    for (const c of v.chars) if (c.twin && !c.mine) this.glow(c.x, c.y, 2.2, 0.25 * c.vis, 0xff9a35);
+    for (const c of v.chars) {
+      if (c.decoy || !c.here || c.vis < 0.3) continue;
+      const t = (v.now - this.dashT[c.slot]) / 0.45; if (t >= 0 && t < 1) this.glow(c.x, c.y, 1.7, 0.7 * (1 - t), PAINT[c.color]);
+    }
+    if (f.low) return;
+    const { pads } = v.level;
+    for (const p of v.pads) if (p.cd <= 0) this.glow(pads[p.id].x, pads[p.id].y, 1.7, 0.26 + 0.08 * Math.sin(v.now * 3 + p.id), PAD_LIGHT[p.pair]);
+  }
+
+  /** What drifts through the air: snow, petals, embers. Worked out anew each frame from the clock, so it costs no memory. */
+  layAir(v, f) {
+    const air = AIR[this.air]; if (!air || f.calm) return;
+    const n = f.low ? air.n >> 1 : air.n, t = v.now, wide = 22, x0 = v.cam.x - wide / 2, y0 = v.cam.y - wide / 2 + 2, high = 4.5;
+    for (let i = 0; i < n; i++) {
+      const s = i * 0.618034 % 1, q = i * 0.754877 % 1, w = i * 0.569840 % 1;
+      const x = x0 + mod(q * wide + t * air.dx * (0.6 + s) + Math.sin(t * 0.9 + i) * air.sway - x0, wide), y = y0 + mod(w * wide + t * air.dy * (0.6 + q) - y0, wide);
+      const h = mod(s * high + t * air.up * (0.6 + w), high), edge = Math.min(1, h * 2, (high - h) * 2), size = air.size * (0.6 + 0.8 * w) * edge;
+      this.piece(x, y, h + 0.05, air.kind, t * (1 + s) + i, t * air.spin * (0.5 + q) + i, 0, 2, size, size * air.long, air.colors[i % air.colors.length], ALWAYS);
     }
   }
 
@@ -500,6 +579,7 @@ export class Fx {
     this.layBits();
     this.layPuffs(f);
     this.layStates(v);
+    this.layAir(v, f);
     if (this.warm > 0) {
       this.warm--;
       this.piece(0, 0, 0, CARD, 0, 0, 0, 0, 0, 0, PAPER, ALWAYS);
@@ -547,6 +627,7 @@ export class Fx {
     gl.useProgram(p);
     gl.uniformMatrix4fv(u.uVP, false, f.vp);
     if (u.uFog) gl.uniform1i(u.uFog, 0);
+    if (u.uDark) gl.uniform3fv(u.uDark, this.dark);
     if (u.uSize) gl.uniform2f(u.uSize, f.view.level.w, f.view.level.h);
     if (u.uEye) gl.uniform3fv(u.uEye, f.eye);
     if (u.uRight) { gl.uniform3fv(u.uRight, f.right); gl.uniform3fv(u.uUp, f.up); }
@@ -872,6 +953,7 @@ export class Fx {
     const tail = d * clamp01((t - 0.08) / 0.24), thin = 1 - clamp01((t - 0.18) / 0.16);
     for (let i = -1; i <= 1; i++) {
       const from = Math.min(d - 0.35, tail + Math.abs(i) * 0.35), len = d - 0.32 - from;
+      if (len > 0.1 && !i) this.piece(x0 + dx * from, y0 + dy * from, 0.35, STREAK + BEAM, dx * len, 0, dy * len, 2, 0, 0.2 * thin, PAINT[c.color], IN_SIGHT);
       if (len > 0.1) this.piece(x0 + dx * from - dy * i * 0.26, y0 + dy * from + dx * i * 0.26, i ? 0.42 : 0.7, STREAK + BEAM, dx * len, 0, dy * len, 0.35, 0, 0.075 * thin, PAPER, IN_SIGHT);
     }
   }
@@ -976,7 +1058,7 @@ export class Fx {
     b.t = v.now; b.x = x; b.y = y;
     this.keep(v.now, x, y, 1.35, turn, 0.85, SCORCH, 0);
     this.hoop(x, y, 0.4, BLAST_R + 0.1, 0.13, 0.42, PAPER);
-    if (!f.calm) this.star(x, y, 1, 1.5, 0.09, ALWAYS);
+    if (!f.calm) { this.star(x, y, 1, 1.5, 0.09, ALWAYS); this.hoop(x, y, 0.2, BLAST_R + 1.1, 0.07, 0.6, 0xffb347); }
     for (let i = 0; i < 9; i++) { // the fireball: one big lump and eight round it, thrown outwards
       const ang = turn + (i / 8) * TAU, big = i === 8, off = big ? 0 : 0.3;
       const o = this.puff(x + Math.cos(ang) * off, y + Math.sin(ang) * off, big ? 0.75 : 0.5, big ? 0.95 : rnd(0.52, 0.68), big ? 0.3 : rnd(0.25, 0.31), SMOKE);
@@ -989,8 +1071,8 @@ export class Fx {
       this.shove(a, o, ang, top ? 0 : 1.1, rnd(3.6, 4.6)); a[o + HOT] = 0.55; a[o + COOL] = 2.4; a[o + SEE] = ALWAYS;
     }
     this.scraps(x, y, f.low ? 8 : 14, 3, 6, 5, 9, 0.5, ALWAYS);
-    for (let i = 0; i < 12; i++) {
-      const o = this.spark(x, y, 1, 0.07, rnd(0.3, 0.55));
+    for (let i = f.low ? 12 : 26; i > 0; i--) {
+      const o = this.spark(x, y, 1, 0.07, rnd(0.3, 0.8));
       this.bits.a[o + SEE] = ALWAYS;
       this.shove(this.bits.a, o, rnd(0, TAU), rnd(5, 11), rnd(2, 7));
     }

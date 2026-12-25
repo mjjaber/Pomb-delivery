@@ -1,7 +1,7 @@
 // Every tunable number in the game lives here, so balance changes never touch logic.
 // Distances are in tiles, times in seconds, speeds in tiles per second.
 
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 export const SECRET = /^[a-z2-9]{10}$/; // the party in a link on a plain web host, see net/mesh.js
 
 export const TICK = 1 / 60;
