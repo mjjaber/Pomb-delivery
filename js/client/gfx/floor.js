@@ -18,8 +18,8 @@ import { GROUND, ROOF, BLOCK, DETAIL, FACE, AROUND } from './decor.js';
 
 const TAU = Math.PI * 2, QUARTER = Math.PI / 2;
 const PIECE = 512; // texels; the largest amount of painting a slow phone does in one frame
-const STENCIL = '900 100px "Big Shoulders Stencil", "Arial Narrow", Impact, sans-serif', CAP = 80; // cap height at 100 px
-const PRINT = '700 100px "Barlow Semi Condensed", "Arial Narrow", sans-serif', PRINT_CAP = 70;
+const STENCIL = '100px "Lilita One", Impact, sans-serif', CAP = 80; // cap height at 100 px
+const PRINT = '600 100px Fredoka, sans-serif', PRINT_CAP = 70;
 
 export const KRAFT = '#e4bf8c', BLUE = '#2b5a94';
 const INK = '#1b1a17', PAPER = '#fbf6ea', PALE = '#f0d8ae';
@@ -428,7 +428,7 @@ export class Board {
     this.soft = picture((d, o, i) => {
       const slope = ((i % w) / w + (i / w | 0) / h) / 2;
       d[o] = shade[0]; d[o + 1] = shade[1]; d[o + 2] = shade[2];
-      d[o + 3] = 255 * Math.min(0.62, dark[i] * 0.5 + slope * 0.07 + Math.max(0, (blot[i] - 0.5) * 1.6) + 0.13 * (1 - pool[i]));
+      d[o + 3] = 255 * Math.min(0.62, dark[i] * 0.5 + slope * 0.07 + Math.max(0, (blot[i] - 0.5) * 0.5) + 0.13 * (1 - pool[i]));
     });
     this.shine = picture((d, o, i) => {
       const a = pool[i] * 0.2, b = glow ? wide[i] * 0.62 : 0;
@@ -464,9 +464,10 @@ export class Board {
   /** Every other kind of wall: a dark outline, light on the edges that face the sun, and a coloured line all round. */
   edges(c) {
     const { theme } = this, line = (loops, color, wide) => { c.strokeStyle = color; c.lineWidth = wide; trace(c, loops); c.stroke(); };
-    c.lineJoin = 'miter';
-    c.save(); c.translate(0.07, 0.07); line(this.walls, 'rgba(255,255,255,.55)', 0.14); c.restore();
-    c.save(); c.translate(-0.06, -0.06); line(this.walls, 'rgba(0,0,0,.22)', 0.14); c.restore();
+    c.lineJoin = 'round';
+    c.save(); trace(c, this.inner); c.fillStyle = 'rgba(255,255,255,.10)'; c.fill(); c.restore(); // the top is a shallow tray
+    c.save(); c.translate(0.09, 0.09); line(this.walls, 'rgba(255,255,255,.6)', 0.16); c.restore();
+    c.save(); c.translate(-0.06, -0.06); line(this.walls, 'rgba(0,0,0,.20)', 0.14); c.restore();
     if (theme.glow) { line(this.inner, theme.trim + '40', 0.3); line(this.inner, theme.trim + '66', 0.18); line(this.inner, theme.trim, 0.085); line(this.inner, 'rgba(255,255,255,.75)', 0.028); }
     else if (theme.face !== 'leaf') line(this.inner, theme.trim, 0.07);
     line(this.walls, theme.shade, 0.1);
@@ -515,7 +516,7 @@ export class Board {
       if (!wall(x, y) || used[y * L.w + x]) continue;
       const row = wall(x - 1, y) && wall(x + 1, y), col = wall(x, y - 1) && wall(x, y + 1);
       if (row === col || --gap > 0) continue; // corners, ends and crossings stay plain
-      gap = 2 + Math.floor(rnd() * 3);
+      gap = this.card ? 2 + Math.floor(rnd() * 3) : 5 + Math.floor(rnd() * 5);
       this.mark(kinds[turn++ % kinds.length], x + 0.5, y + 0.5, col ? -QUARTER : 0);
     }
   }
@@ -558,79 +559,17 @@ export class Board {
   // --- the floor, kept calm: everything here is one step darker or lighter than the board, no more ---
 
   prints() {
-    const { L, rnd } = this, plan = new Plan(L), faint = { alpha: 0.25 };
-    const middle = (x, y) => -Math.hypot(x - L.w / 2, y - L.h / 2);
-    for (const p of L.pads) plan.block(p.x - 1, p.y - 1, 2, 2); // a pad is wider than its tile
-    // The arena's name goes first, as large as it fits, near the middle.
-    const name = L.name.toUpperCase(), words = name.split(' '), wide = widthOf(name), stacked = Math.max(...words.map(widthOf));
-    const names = [];
-    for (const cap of [1.5, 1.25, 1.05, 0.88, 0.72, 0.6]) {
-      if (words.length > 1) names.push({ w: stacked * cap, h: cap * 1.2 * words.length, cap, lines: words });
-      names.push({ w: wide * cap, h: cap, cap, lines: [name] });
-    }
-    for (const n of names) {
-      const p = plan.take(n.w, n.h, middle, 0.35);
-      if (!p) continue;
-      this.print(p, (c) => n.lines.forEach((t, i) => letter(c, t, 0, (i - (n.lines.length - 1) / 2) * n.cap * 1.2, n.cap, faint)));
-      break;
-    }
-    // Small rooms are numbered bays.
-    let bay = 0;
-    for (const room of roomsOf(L)) {
-      const p = plan.take(1.9, 1.3, (x, y) => (room[Math.floor(y) * L.w + Math.floor(x)] ? 0 : -99) - Math.abs(x - room.x) - Math.abs(y - room.y), 0.2);
-      if (!p || !room[Math.floor(p.y) * L.w + Math.floor(p.x)]) continue;
-      const n = String(++bay);
-      this.print(p, (c) => { letter(c, 'BAY', -0.52, 0, 0.42, { ...faint, turn: -QUARTER }); letter(c, n, 0.24, 0, 1.2, faint); });
-    }
-    this.lanes(plan);
-    const arrows = (c) => { symbol(c, 'up', 0, -0.42, 1.45, faint); letter(c, 'THIS WAY UP', 0, 0.78, 0.42, faint); };
-    const kinds = [
-      { w: 4.7, h: 1.05, draw: (c) => { letter(c, 'FRAGILE', 0.5, 0, 1.05, faint); symbol(c, 'glass', -1.86, 0, 1.05, faint); } },
-      { w: 2.2, h: 2.2, draw: arrows },
-      { w: 1.9, h: 1.7, draw: (c, r) => postmark(c, -0.3, 0, 0.78, (r() - 0.5) * 0.7, 'BOMB DELIVERY', 0.25, this.theme.ink) },
-      { w: 3.3, h: 1.6, draw: (c) => { letter(c, 'HANDLE', 0, -0.44, 0.7, faint); letter(c, 'WITH CARE', 0, 0.44, 0.7, faint); } },
-      { w: 1.9, h: 1.7, draw: (c, r) => postmark(c, -0.3, 0, 0.78, (r() - 0.5) * 0.7, 'HANDLE LAST', 0.25, this.theme.ink) },
-      { w: 3.1, h: 1.2, draw: (c) => { symbol(c, 'umbrella', -1, 0, 1, faint); letter(c, 'KEEP', 0.52, -0.31, 0.5, faint); letter(c, 'DRY', 0.52, 0.31, 0.5, faint); } },
-    ];
-    const apart = (x, y) => plan.nearest(x, y) + rnd() * 1.5;
-    const count = Math.round(plan.open / 42);
-    for (let i = 0, miss = 0; i < count && miss < 9; i++) {
-      const kind = kinds[i % kinds.length];
-      let done = false;
-      for (const k of [1.2, 1, 0.8, 0.62]) for (const turn of [0, rnd() < 0.5 ? QUARTER : -QUARTER]) {
-        if (done || (turn && kind.w < kind.h * 1.6)) continue; // only long texts are turned to fit a narrow place
-        const p = turn ? plan.take(kind.h * k, kind.w * k, apart, 0.5) : plan.take(kind.w * k, kind.h * k, apart, 0.5);
-        if (!p) continue;
-        this.print({ ...p, turn, k }, kind.draw);
-        done = true;
-      }
-      if (!done) miss++;
-    }
+    for (const d of this.L.doors) this.doorway(d);
   }
 
-  /** Dashed lines down the middle of the longest corridors, and striped ground on both sides of every door. */
-  lanes(plan) {
-    const { L, rnd } = this;
-    for (const d of L.doors) for (const s of [-1, 1]) {
-      const x = d.across ? d.x0 : s < 0 ? d.x0 - 0.5 : d.x1, y = d.across ? (s < 0 ? d.y0 - 0.5 : d.y1) : d.y0;
-      const w = d.across ? d.x1 - d.x0 : 0.5, h = d.across ? 0.5 : d.y1 - d.y0;
-      plan.block(x, y, w, h);
+  /** Striped ground on both sides of a door. */
+  doorway(d) {
+    for (const s of [-1, 1]) {
+      const x = d.across ? d.x0 : s < 0 ? d.x0 - 0.35 : d.x1, y = d.across ? (s < 0 ? d.y0 - 0.35 : d.y1) : d.y0;
+      const w = d.across ? d.x1 - d.x0 : 0.35, h = d.across ? 0.35 : d.y1 - d.y0;
       this.add('floor', x, y, x + w, y + h, (c) => {
-        c.beginPath(); c.rect(x, y, w, h); c.clip(); c.fillStyle = `rgba(${this.theme.mark},.45)`; c.beginPath();
+        c.beginPath(); c.rect(x, y, w, h); c.clip(); c.fillStyle = `rgba(${this.theme.mark},.5)`; c.beginPath();
         for (let u = -Math.ceil(h); u < w + 1; u += 0.5) poly(c, [x + u, y + h, x + u + 0.24, y + h, x + u + 0.24 + h, y, x + u + h, y]);
-        c.fill();
-      });
-    }
-    for (let i = 0; i < 4; i++) {
-      const lane = plan.lane(6);
-      if (!lane) return;
-      const { x, y, long, flat } = lane, back = rnd() < 0.5 ? -1 : 1;
-      this.add('floor', x - 1, y - 1, x + (flat ? long : 0) + 1, y + (flat ? 0 : long) + 1, (c) => {
-        c.translate(x, y); if (!flat) c.transform(0, 1, 1, 0, 0, 0);
-        c.translate(long / 2, 0); c.scale(back, 1); c.fillStyle = 'rgba(107,68,32,.24)';
-        const n = Math.floor((long - 2) / 0.9), end = n * 0.45;
-        c.beginPath(); for (let k = 0; k < n; k++) c.rect(-end + k * 0.9, -0.055, 0.55, 0.11);
-        poly(c, [end + 0.45, 0, end, -0.3, end, -0.055, end - 0.05, -0.055, end - 0.05, 0.055, end, 0.055, end, 0.3]);
         c.fill();
       });
     }
@@ -799,91 +738,6 @@ export function beltsOf(L) {
   return out;
 }
 
-/** Small rooms with a door, tape or boxes in every way out: one Uint8Array of cells each, plus its middle. */
-function roomsOf(L) {
-  const seen = new Uint8Array(L.w * L.h), out = [];
-  const plain = (i) => L.cell[i] === FLOOR && L.door[i] < 0 && L.crate[i] < 0 && L.trap[i] < 0;
-  for (let i = 0; i < seen.length; i++) {
-    if (seen[i] || !plain(i)) continue;
-    const room = new Uint8Array(seen.length), todo = [i];
-    let n = 0, sx = 0, sy = 0;
-    seen[i] = 1;
-    while (todo.length) {
-      const j = todo.pop();
-      room[j] = 1; n++; sx += j % L.w + 0.5; sy += Math.floor(j / L.w) + 0.5;
-      for (const k of [j - 1, j + 1, j - L.w, j + L.w]) if (!seen[k] && plain(k)) { seen[k] = 1; todo.push(k); }
-    }
-    if (n >= 9 && n <= 60) out.push(Object.assign(room, { x: sx / n, y: sy / n }));
-  }
-  return out;
-}
-
-/** Finds clear floor for prints, in steps of half a tile, and remembers what is taken. */
-class Plan {
-  constructor(L) {
-    this.w = L.w * 2; this.h = L.h * 2; this.busy = new Uint8Array(this.w * this.h); this.sum = null; this.spots = []; this.open = 0;
-    for (let i = 0; i < L.cell.length; i++) {
-      const near = i + L.w; // a wall or a stack there hides this spot, so nothing is printed here either
-      const plain = L.cell[i] === FLOOR && !L.belt[i] && L.door[i] < 0 && L.crate[i] < 0 && L.trap[i] < 0 && L.pad[i] < 0;
-      if (plain && L.cell[near] !== WALL && !(L.crate[near] >= 0)) { this.open++; continue; }
-      const x = (i % L.w) * 2, y = Math.floor(i / L.w) * 2;
-      for (const j of [y * this.w + x, y * this.w + x + 1, (y + 1) * this.w + x, (y + 1) * this.w + x + 1]) this.busy[j] = 1;
-    }
-  }
-
-  /** How much is taken above and to the left of every spot, which tells in four steps whether a rectangle is free. */
-  add() {
-    const W = this.w + 1, sum = this.sum = new Int32Array(W * (this.h + 1));
-    for (let y = 0; y < this.h; y++) for (let x = 0, run = 0; x < this.w; x++) {
-      run += this.busy[y * this.w + x];
-      sum[(y + 1) * W + x + 1] = sum[y * W + x + 1] + run;
-    }
-    return sum;
-  }
-
-  /** Keep this rectangle clear. */
-  block(x, y, w, h) {
-    this.sum = null;
-    for (let j = Math.max(0, Math.floor(y * 2)); j < Math.min(this.h, (y + h) * 2); j++) {
-      for (let i = Math.max(0, Math.floor(x * 2)); i < Math.min(this.w, (x + w) * 2); i++) this.busy[j * this.w + i] = 1;
-    }
-  }
-
-  /** The longest straight line that keeps half a tile away from everything, at least `least` tiles: { x, y, long, flat }. */
-  lane(least) {
-    let best = null;
-    for (const flat of [true, false]) {
-      const n = flat ? this.w : this.h, m = flat ? this.h : this.w, at = (i, j) => this.busy[flat ? j * this.w + i : i * this.w + j];
-      for (let j = 2; j < m - 1; j += 2) for (let i = 0, from = 0; i <= n; i++) {
-        const free = i < n && !at(i, j - 2) && !at(i, j - 1) && !at(i, j) && !at(i, j + 1);
-        if (free) continue;
-        const long = (i - from) / 2;
-        if (long >= least && (!best || long > best.long)) best = flat ? { x: from / 2, y: j / 2, long, flat } : { x: j / 2, y: from / 2, long, flat };
-        from = i + 1;
-      }
-    }
-    if (best?.flat) this.block(best.x, best.y - 0.5, best.long, 1); else if (best) this.block(best.x - 0.5, best.y, 1, best.long);
-    return best;
-  }
-
-  nearest(x, y) { let d = 12; for (const s of this.spots) d = Math.min(d, Math.hypot(s.x - x, s.y - y)); return d; }
-
-  /** The clear spot for w by h tiles that score(x, y) likes best, or null. It is kept clear from then on, plus a margin. */
-  take(w, h, score, margin) {
-    const bw = Math.ceil((w + 0.3) * 2), bh = Math.ceil((h + 0.3) * 2), W = this.w + 1, sum = this.sum || this.add();
-    let best = null, top = -Infinity;
-    for (let y = 0; y + bh <= this.h; y++) for (let x = 0; x + bw <= this.w; x++) {
-      if (sum[(y + bh) * W + x + bw] - sum[y * W + x + bw] - sum[(y + bh) * W + x] + sum[y * W + x]) continue;
-      const cx = (x + bw / 2) / 2, cy = (y + bh / 2) / 2, s = score(cx, cy);
-      if (s > top) { top = s; best = { x: cx, y: cy }; }
-    }
-    if (!best) return null;
-    this.spots.push(best);
-    this.block(best.x - bw / 4 - margin, best.y - bh / 4 - margin, bw / 2 + 2 * margin, bh / 2 + 2 * margin);
-    return best;
-  }
-}
-
 /** Box blur of radius r, both ways. Three of these look like a soft lens, and canvas filters are missing on iPhones. */
 function blur(a, w, h, r) {
   const line = new Float32Array(Math.max(w, h));
@@ -900,7 +754,7 @@ function blur(a, w, h, r) {
 
 // --- the sheet of parts ----------------------------------------------------------------------------------------------
 
-const BOX = '#d39a57'; // box stacks are a shade warmer than the walls you cannot run through
+const BOX = '#f2a044'; // box stacks are a shade warmer than the walls you cannot run through
 const GAP = 0.07; // spare paint around every part, so that small copies do not pick up their neighbours
 
 const fill = (c, color, x, y, w, h) => { c.fillStyle = color; c.fillRect(x, y, w, h); };
@@ -918,28 +772,18 @@ const wallSide = (mark) => (c, rnd, win) => {
 };
 
 /** Top and side of a stacked box. */
-const boxTop = (labelAt, turn) => (c, rnd, win) => {
-  fill(c, BOX, -1, -1, 3, 3); grain(c, win);
-  fill(c, 'rgba(84,46,14,.5)', -1, 0.485, 3, 0.03);
-  clearTape(c, -0.2, 0.36, 1.2, 0.64);
-  shippingLabel(c, labelAt[0], labelAt[1], 0.44, 0.32, turn, rnd);
-  c.strokeStyle = 'rgba(255,232,186,.75)'; c.lineWidth = 0.05; c.strokeRect(0.01, 0.01, 0.98, 0.98);
-  c.strokeStyle = 'rgba(96,54,18,.55)'; c.lineWidth = 0.02; c.strokeRect(0, 0, 1, 1);
+const boxTop = (c) => {
+  fill(c, BOX, -1, -1, 3, 3);
+  const g = c.createLinearGradient(0, 0, 1, 1); g.addColorStop(0, 'rgba(255,255,255,.32)'); g.addColorStop(0.6, 'rgba(255,255,255,0)'); fill(c, g, -1, -1, 3, 3);
+  fill(c, '#fff3d6', -0.2, 0.37, 1.4, 0.26); fill(c, 'rgba(150,78,10,.35)', -0.2, 0.63, 1.4, 0.03);
+  c.strokeStyle = 'rgba(255,240,205,.95)'; c.lineWidth = 0.09; c.strokeRect(0.03, 0.03, 0.94, 0.94);
 };
-const boxSide = (mark) => (c, rnd, win) => {
-  fill(c, BOX, -1, -1, 3, 3); grain(c, win);
-  clearTape(c, 0.36, -0.1, 0.64, 0.2);
-  if (mark) symbol(c, mark, 0.18, 0.3, 0.26, { alpha: 0.7 });
+const boxSide = () => (c) => {
+  fill(c, BOX, -1, -1, 3, 3); fill(c, '#fff3d6', 0.37, -0.1, 0.26, 0.32);
   const g = c.createLinearGradient(0, 0, 0, 0.5);
-  g.addColorStop(0, 'rgba(255,236,196,.22)'); g.addColorStop(0.4, 'rgba(74,42,16,0)'); g.addColorStop(1, 'rgba(74,42,16,.36)');
+  g.addColorStop(0, 'rgba(255,255,255,.2)'); g.addColorStop(0.4, 'rgba(110,50,0,0)'); g.addColorStop(1, 'rgba(110,50,0,.36)');
   fill(c, g, -1, -1, 3, 3);
 };
-
-function clearTape(c, x0, y0, x1, y1) {
-  fill(c, 'rgba(255,241,208,.62)', x0, y0, x1 - x0, y1 - y0);
-  fill(c, 'rgba(255,255,255,.4)', x0, y0, x1 - x0, 0.03);
-  fill(c, 'rgba(110,66,24,.3)', x0, y1 - 0.02, x1 - x0, 0.02);
-}
 
 /**
  * Tape on the floor. A strip is two tiles long here: the first and last half tile are its ends, the tile between them
@@ -1045,8 +889,8 @@ const PART = {
   wall5: [1, WALL_H, wallSide((c, r) => packing(c, 0.28, -0.3, 0.72, 0.5, r))],
   wall6: [1, WALL_H, wallSide((c) => symbol(c, 'umbrella', 0.5, 0.52, 0.6, { alpha: 0.75 }))],
   wall7: [1, WALL_H, wallSide((c) => letter(c, 'No. 7', 0.5, 0.52, 0.32, { alpha: 0.75 }))],
-  boxTop0: [1, 1, boxTop([0.27, 0.22], 0.05)], boxTop1: [1, 1, boxTop([0.7, 0.74], -0.08)],
-  boxTop2: [1, 1, boxTop([0.68, 0.24], 0.1)], boxTop3: [1, 1, boxTop([0.32, 0.76], -0.04)],
+  boxTop0: [1, 1, boxTop], boxTop1: [1, 1, boxTop],
+  boxTop2: [1, 1, boxTop], boxTop3: [1, 1, boxTop],
   boxSide0: [1, 0.5, boxSide()], boxSide1: [1, 0.5, boxSide('up')], boxSide2: [1, 0.5, boxSide('glass')], boxSide3: [1, 0.5, boxSide('umbrella')],
   bare: [2, 1, strip((c) => { // clear tape: only its shine gives it away
     fill(c, 'rgba(255,250,234,.34)', 0, 0, 2, 1);
@@ -1168,41 +1012,8 @@ export const PARTS = (() => {
 
 const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 
-/** Blue laminated planks, repeating every 12 tiles both ways. */
-const wood = (sky) => ({
-  w: 12, h: 12,
-  paint(c, win) {
-    const rnd = rng32(77), size = 12;
-    fill(c, sky, 0, 0, size, size);
-    for (let p = 0; p < 3; p++) { // planks run left to right, four tiles wide
-      const y0 = p * 4, tone = (rnd() - 0.5) * 0.09;
-      fill(c, tone > 0 ? `rgba(120,170,220,${tone})` : `rgba(5,15,35,${-tone * 2})`, 0, y0, size, 4);
-      c.save(); c.beginPath(); c.rect(0, y0, size, 4); c.clip();
-      c.lineCap = 'round';
-      for (let i = 0; i < 64; i++) { // grain: long waves that leave on the right and come back on the left
-        const y = y0 + rnd() * 4, a = 0.05 + rnd() * 0.13, k = 1 + Math.floor(rnd() * 2), ph = rnd() * TAU;
-        c.strokeStyle = rnd() < 0.62 ? `rgba(10,26,50,${0.10 + rnd() * 0.16})` : `rgba(140,185,228,${0.05 + rnd() * 0.09})`;
-        c.lineWidth = 0.02 + rnd() * 0.05;
-        c.beginPath();
-        for (let x = -0.5; x <= size + 0.5; x += 0.5) c.lineTo(x, y + Math.sin(x / size * TAU * k + ph) * a);
-        c.stroke();
-      }
-      c.restore();
-      fill(c, 'rgba(8,20,40,.62)', 0, y0, size, 0.07); fill(c, 'rgba(150,195,235,.22)', 0, y0 + 0.07, size, 0.04);
-      const joint = 2 + rnd() * 8; fill(c, 'rgba(8,20,40,.5)', joint, y0, 0.05, 4); fill(c, 'rgba(150,195,235,.18)', joint + 0.05, y0, 0.03, 4);
-    }
-    c.lineCap = 'round';
-    for (let i = 0; i < 26; i++) { // knife marks, kept away from the edges
-      const x = 1 + rnd() * 10, y = 1 + rnd() * 10, a = rnd() * Math.PI, long = 0.2 + rnd() * 0.8;
-      c.strokeStyle = `rgba(170,205,238,${0.06 + rnd() * 0.12})`; c.lineWidth = 0.018;
-      c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * long, y + Math.sin(a) * long); c.stroke();
-    }
-  },
-});
-
 /** What an arena of this theme stands on. */
 export function groundOf({ around, sky }) {
-  if (around === 'wood') return wood(sky);
   const size = 12, { paint } = AROUND[around];
   return { w: size, h: size, paint(c, win) {
     const put = (x, y, reach, fn) => { // draws again across the edges, so that no seam shows
@@ -1214,4 +1025,4 @@ export function groundOf({ around, sky }) {
     paint(c, size, rng32(91), put, sky);
   } };
 }
-export const driftOf = ({ around }) => ({ drift: AROUND[around]?.drift || [0, 0], deep: AROUND[around]?.deep || 0 });
+export const driftOf = ({ around }) => ({ drift: AROUND[around]?.drift || [0, 0], deep: AROUND[around]?.deep || 0, wave: AROUND[around]?.wave || 0 });

@@ -19,7 +19,7 @@ const makeChar = (key) => ({
   key, slot: 0, name: '', color: 0, hat: 0, bot: false, decoy: false, mine: false,
   x: 0, y: 0, ang: 0, vx: 0, vy: 0, speed: 0, walk: 0,
   alive: true, here: true, lives: 1, back: 0, life: 0, // here: on the floor right now (not between two stamps)
-  dash: false, stun: false, holder: false, due: false, twin: null, vis: 1, place: 0, born: 0, auto: false,
+  trail: 0, turbo: 0, shield: 0, frozen: -9, dash: false, stun: false, holder: false, due: false, twin: null, vis: 1, place: 0, born: 0, auto: false,
   ax: 0, ay: 0, still: 0, // where it last stood still, and for how long
   // smoothing: last report and when it came
   rx: 0, ry: 0, rvx: 0, rvy: 0, rang: 0, at: 0, fresh: true, stunSeq: -1, driven: false, lastN: -1, lastAct: 0,
@@ -36,7 +36,7 @@ export class World {
       time: 0, left: C.MATCH_TIME, count: 0,
       level: levelById('depot'), dyn: null,
       me: -1, alive: false, holding: false, focus: -1, cam: { x: 0, y: 0 }, spectating: false,
-      chars: [], bombs: [], doors: [], traps: [], pads: [], crates: [], blips: [], events: [],
+      chars: [], bombs: [], doors: [], traps: [], pads: [], crates: [], gifts: [], blips: [], events: [],
       dash: 1, decoy: 1, stun: 0, action: null, held: 0, aliveCount: 0, winner: -1, scores: null, members: [], cfg: null,
       heat: 0, hidden: 0, auto: false, fast: false, wait: 0, scanAt: -9,
       here: false, lives: 1, stamps: 1, back: 0, ghost: -1, lost: 0,
@@ -62,6 +62,7 @@ export class World {
     this.me = null; this.bySlot = []; this.decoys.clear();
     this.acts = []; this.actId = this.actId || 0; this.n = 0;
     this.lastEv = -1; this.epoch = 0; this.clock = -9;
+    this.face = -1; this.faceT = -9;
     this.decoyCd = 0; this.claimT = 0; this.scanT = 0.4;
     this.acked = 0; // the last thing I did that the referee has heard of
     this.gShut = []; this.gOpen = []; this.gArm = []; this.gBare = []; this.gBox = []; this.gPad = []; // guesses, see guess()
@@ -107,6 +108,8 @@ export class World {
       if (c.mine && this.blown && (away || !(d[6] & 1) || v.now > this.blown.until)) this.blown = null;
       c.alive = !!(d[6] & 1); c.here = c.alive && !away && !(c.mine && this.blown); c.driven = !!(d[6] & 8); c.place = d[9]; c.auto = !!(d[6] & 8) && !c.bot;
       c.lives = c.alive ? d[14] : 0; c.back = c.alive && away ? d[16] / 10 : 0; c.life = d[15];
+      const { turbo, shield } = c; c.turbo = d[17] / 10; c.shield = d[18] / 10;
+      if (c.mine && turbo > 0 && c.turbo > 0) c.turbo = Math.min(c.turbo, Math.max(turbo, c.turbo - 0.3)); // my own clock runs on smoothly
       if (c.alive) alive++;
       if (c.mine) {
         const covered = !!(d[6] & 8);
@@ -148,6 +151,13 @@ export class World {
       if (o.on) { c.holder = true; if (c.mine) v.holding = true; } else c.due = true;
     }
     v.bombs.length = n;
+
+    let g = 0;
+    for (const o of s.o) {
+      const q = v.gifts[g] || (v.gifts[g] = { spot: -1, kind: 0, x: 0, y: 0, born: 0 }), at = v.level.gifts[o[0]]; g++;
+      if (q.spot !== o[0] || q.kind !== o[1]) { q.spot = o[0]; q.kind = o[1]; q.x = at.x; q.y = at.y; q.born = v.now; }
+    }
+    v.gifts.length = g;
 
     // furniture
     const dyn = this.dyn, now = v.now;
@@ -207,7 +217,7 @@ export class World {
     const L = v.level;
     this.dyn = v.dyn = newDyn(L);
     this.padCd = new Float32Array(L.pairs);
-    v.chars.length = 0; v.events.length = 0; v.blips.length = 0;
+    v.chars.length = 0; v.events.length = 0; v.blips.length = 0; v.gifts.length = 0;
     v.me = mine && mine[4] >= 0 ? mine[4] : -1;
     v.stamps = s.r.length <= C.SMALL ? 2 : 1;
     v.doors = L.doors.map(d => ({ id: d.id, shut: false, k: 0, left: 0, cd: 0 }));
@@ -216,7 +226,7 @@ export class World {
     v.crates = L.crates.map(c => ({ id: c.id, up: true, k: 1, x: c.x, y: c.y }));
     for (const r of s.r) {
       const c = makeChar('p' + r[0]);
-      Object.assign(c, { slot: r[0], name: r[1], color: r[2], hat: r[3], mine: r[0] === v.me, born: v.now });
+      Object.assign(c, { slot: r[0], name: r[1], color: r[2], hat: r[3], trail: r[5] || 0, mine: r[0] === v.me, born: v.now });
       c.member = (s.m.find(m => m[4] === r[0]) || [''])[0]; c.bot = !c.member;
       const d = s.p.find(p => p[0] === r[0]);
       c.x = c.rx = c.ax = d[1] / 100; c.y = c.ry = c.ay = d[2] / 100; c.ang = c.rang = d[5] / 100; c.alive = !!(d[6] & 1); c.here = c.alive && !(d[6] & 16); c.life = d[15];
@@ -240,8 +250,8 @@ export class World {
       const c = this.bySlot[r[0]];
       if (!c) continue;
       const who = (s.m.find(m => m[4] === r[0]) || [''])[0];
-      if (c.name === r[1] && c.member === who && c.bot === r[4] >= 0) continue;
-      c.name = r[1]; c.color = r[2]; c.hat = r[3]; c.member = who; c.bot = !who;
+      if (c.name === r[1] && c.trail === r[5] && c.member === who && c.bot === r[4] >= 0) continue;
+      c.name = r[1]; c.color = r[2]; c.hat = r[3]; c.trail = r[5] || 0; c.member = who; c.bot = !who;
     }
     const slot = mine && mine[4] >= 0 ? mine[4] : -1;
     if (slot === v.me) return;
@@ -321,6 +331,15 @@ export class World {
       case EV.DECOY: if (own(e[2])) return; o = { slot: e[2], x: e[3], y: e[4] }; break;
       case EV.POP: o = { slot: e[2], by: e[3], x: e[4], y: e[5] }; break;
       case EV.RESTOCK: o = { crate: e[2] }; break;
+      case EV.POWER: {
+        const hit = []; for (let i = 0; i < 10; i++) if (e[6] & (1 << i)) hit.push(i);
+        o = { slot: e[2], kind: e[3], x: e[4], y: e[5], hit };
+        for (const i of hit) if (this.bySlot[i]) this.bySlot[i].frozen = v.now + C.FREEZE_TIME;
+        if (e[2] === me && e[3] === C.POWER.TURBO && this.me) this.me.dashCd = 0;
+        break;
+      }
+      case EV.BLOCK: { o = { slot: e[2], by: e[3] }; if (this.bySlot[e[2]]) this.bySlot[e[2]].shield = 0; break; }
+      case EV.EMOTE: if (own(e[2])) return; o = { slot: e[2], n: e[3] }; break;
       default: o = {};
     }
     o.type = t;
@@ -375,6 +394,9 @@ export class World {
     this.ghostAt = this.view.now + C.GHOST_CD; this.ghostHold = this.view.now + 1;
     return t;
   }
+
+  /** A face over my head: everybody who sees me sees it. Shown with the next frame. */
+  emote(n) { if (this.view.now - this.faceT > C.EMOTE_GAP) this.face = n; }
 
   throwDecoy() {
     if (!this.canAct() || this.decoyCd > 0) return false;
@@ -470,6 +492,11 @@ export class World {
     v.left = Math.max(0, C.MATCH_TIME - Math.max(0, v.time));
 
     const c = this.bySlot[v.me];
+    if (this.face >= 0) {
+      if (c && c.here && v.phase !== C.LOBBY) { this.faceT = now; this.show({ type: EV.EMOTE, slot: v.me, n: this.face }); S.cmd({ k: 'emote', n: this.face }); }
+      this.face = -1;
+    }
+    for (const q of v.chars) { if (q.turbo > 0) q.turbo = Math.max(0, q.turbo - dt); if (q.shield > 0) q.shield = Math.max(0, q.shield - dt); }
     v.alive = !!(c && c.alive); v.here = !!(c && c.here);
     v.ghost = c && !c.alive && v.phase === C.PLAY ? (v.fast ? 0 : Math.max(0, Math.min(1, 1 - (this.ghostAt - now) / C.GHOST_CD))) : -1; // only bots left, five times as fast: nothing to meddle with
     if (this.blown && c && now < this.blown.until) v.here = c.here = false;
@@ -502,13 +529,14 @@ export class World {
     world.trapOwner = this.trapOwner || (this.trapOwner = (id) => this.view.traps[id].owner);
     const o = this.opt || (this.opt = { slot: 0, speed: 0, dashCd: 0, carrier: false });
     o.slot = v.me; o.carrier = v.holding; o.speed = v.holding ? C.holdSpeed(v.heat) : C.RUN_SPEED; o.dashCd = v.holding ? C.DASH_CD_HOLD : C.DASH_CD;
+    if (c.turbo > 0) { o.speed *= C.TURBO; o.dashCd /= 2; }
     const ox = m.x, oy = m.y;
     // A slow phone takes smaller steps than its pictures: a dash is as long there as anywhere else.
     for (let i = 0, n = play ? Math.ceil(dt / 0.034) : 0; i < n; i++) stepMover(m, this.inp, dt / n, world, o, this.did || (this.did = (type, a) => this.didThing(type, a)));
     c.x = m.x; c.y = m.y; c.ang = m.ang; c.vx = m.vx; c.vy = m.vy;
     c.dash = m.dashT > 0; c.stun = m.stunT > 0;
     this.walk(c, Math.hypot(m.x - ox, m.y - oy), dt);
-    v.dash = Math.max(0, 1 - m.dashCd / o.dashCd); v.decoy = 1 - this.decoyCd / C.DECOY_CD; v.stun = m.stunT;
+    v.dash = Math.max(0, 1 - Math.min(1, m.dashCd / o.dashCd)); v.decoy = 1 - this.decoyCd / C.DECOY_CD; v.stun = m.stunT;
 
     if (input.decoy) this.throwDecoy();
     this.watchLatch(m, dt);
@@ -519,7 +547,7 @@ export class World {
     if (v.holding && v.phase === C.PLAY && m.stunT <= 0 && now > this.claimT) {
       const mine = v.bombs.find(b => b.on && b.slot === v.me);
       for (const q of v.chars) {
-        if (q === c || q.decoy || !q.here || q.holder || q.due || (mine && q.slot === mine.giver && v.time < mine.passT + C.NO_RETURN)) continue;
+        if (q === c || q.decoy || !q.here || q.holder || q.due || q.shield > 0 || (mine && q.slot === mine.giver && v.time < mine.passT + C.NO_RETURN)) continue;
         if (Math.hypot(q.x - m.x, q.y - m.y) < C.TOUCH && los(v.level, this.dyn, m.x, m.y, q.x, q.y)) {
           this.claim = { id: this.act(ACT.CLAIM, q.slot), slot: q.slot, bomb: mine ? mine.id : -1, at: now };
           this.claimT = now + 0.15; break;

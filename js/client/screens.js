@@ -7,6 +7,7 @@ import { LEVELS } from '../shared/maps.js';
 import { cleanName } from '../shared/party.js';
 import { qrPath } from '../shared/qr.js';
 import { PRINTED } from './input.js';
+import { drawPower, POWER_NAMES } from './gfx/faces.js';
 import { themeOf, blocksOf, PAIRS } from './gfx/themes.js';
 
 const { COLORS, HATS, MAX_PLAYERS, MIN_PLAYERS } = C;
@@ -73,10 +74,10 @@ function scannable(url) {
 // --- drawings ------------------------------------------------------------------------------------------
 // The courier, the bomb and the spark are drawn in index.html; these put them into little scenes.
 
-const INK = '#1b1a17';
+const INK = '#1d1646';
 const ICONS = {
   close: '<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>',
-  pencil: '<circle cx="12" cy="12" r="12" fill="#1b1a17"/><path d="M6.5 17.5l1-4.2 6.7-6.7 3.2 3.2-6.7 6.7z" fill="#fbf6ea"/>',
+  pencil: '<circle cx="12" cy="12" r="12" fill="#1d1646"/><path d="M6.5 17.5l1-4.2 6.7-6.7 3.2 3.2-6.7 6.7z" fill="#ffffff"/>',
 };
 const icon = (name) => draw('0 0 24 24', ICONS[name]);
 
@@ -97,7 +98,7 @@ function guy(x, y, size, color, pose = 'down', lean = 0, mouth = 'smile') {
     + `<use href="#art-courier"/>${MOUTHS[mouth]}<circle cx="${ax}" cy="${ay}" r="16" fill="#fff"/><circle cx="${bx}" cy="${by}" r="16" fill="#fff"/></g>`;
 }
 const bomb = (x, y, size, turn = 0) => `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${size})"><use href="#art-bomb"/><use href="#art-spark" transform="translate(252 -90)"/></g>`;
-const carton = (x, y, size, turn = 0) => `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${size})" stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M-20 -14L-14 -24H26L20 -14Z" fill="#f0d3a4"/><path d="M20 -14L26 -24V8L20 18Z" fill="#a97c46"/><path d="M-20 -14H20V18H-20Z" fill="#dcb57c"/><path d="M-5 -14H5V-2H-5Z" fill="#f7e6c6" stroke-width="2"/></g>`;
+const carton = (x, y, size, turn = 0) => `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${size})" stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M-20 -14L-14 -24H26L20 -14Z" fill="#ffd08a"/><path d="M20 -14L26 -24V8L20 18Z" fill="#d9822b"/><path d="M-20 -14H20V18H-20Z" fill="#ffb347"/><path d="M-5 -14H5V-2H-5Z" fill="#fff0d0" stroke-width="2"/></g>`;
 const whoosh = (x, y, n = 3, len = 16) => `<path d="${Array.from({ length: n }, (_, i) => `M${x + (i % 2) * 5} ${y + i * 11}h${-len + (i % 2) * 4}`).join('')}" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>`;
 
 const [BLUE, , PINK, YELLOW, PURPLE, , , , LIME, ORANGE] = COLORS.map(c => c.hex);
@@ -105,11 +106,11 @@ const SCENES = {
   give: whoosh(26, 42) + guy(58, 94, 0.34, BLUE, 'up', 9) + bomb(72, 11, 0.17, 6) + guy(122, 94, 0.34, YELLOW, 'wide', 7, 'oh'),
   tick: `<g fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"><path d="M34 34Q24 56 34 78M20 28Q6 56 20 84M116 40Q124 58 116 78M130 34Q142 58 130 84"/></g>` + bomb(74, 60, 0.3),
   dash: carton(28, 78, 0.92, -28) + carton(112, 28, 0.8, 24) + carton(136, 80, 0.9, 12) + whoosh(38, 34) + guy(84, 92, 0.36, ORANGE, 'run', 16),
-  lock: `<path d="M12 8H92V94H12Z" fill="#a97c46" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/><path d="M22 18H82V94H22Z" fill="#2b5a94" stroke="${INK}" stroke-width="3"/><path d="M22 33H82M22 48H82M22 63H82M22 78H82" stroke="#1b3d68" stroke-width="3"/><g stroke="${INK}" stroke-width="3.5"><path d="M42 54V45a10 10 0 0 1 20 0v9" fill="none" stroke-width="9"/><path d="M42 54V45a10 10 0 0 1 20 0v9" fill="none" stroke="#ece3cf"/><rect x="35" y="52" width="34" height="27" rx="5" fill="#ffc62b"/></g><circle cx="52" cy="64" r="4" fill="${INK}"/><path d="M52 64v8" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>` + guy(126, 94, 0.34, LIME, 'run', 8),
-  hide: `<g fill="none" stroke="${INK}" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="1 8"><path d="M43 32Q58 58 43 88M57 20Q79 58 57 98"/></g>` + bomb(22, 62, 0.18) + guy(121, 94, 0.36, PINK, 'down') + `<path d="M78 12L86 4H112L104 12Z" fill="#f0d3a4" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/><path d="M104 12L112 4V86L104 95Z" fill="#a97c46" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/><path d="M78 12H104V95H78Z" fill="#cfa46a" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>`,
+  lock: `<path d="M12 8H92V94H12Z" fill="#d9822b" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/><path d="M22 18H82V94H22Z" fill="#2f7bff" stroke="${INK}" stroke-width="3"/><path d="M22 33H82M22 48H82M22 63H82M22 78H82" stroke="#1b3fa8" stroke-width="3"/><g stroke="${INK}" stroke-width="3.5"><path d="M42 54V45a10 10 0 0 1 20 0v9" fill="none" stroke-width="9"/><path d="M42 54V45a10 10 0 0 1 20 0v9" fill="none" stroke="#e9e5fb"/><rect x="35" y="52" width="34" height="27" rx="5" fill="#ffc62b"/></g><circle cx="52" cy="64" r="4" fill="${INK}"/><path d="M52 64v8" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>` + guy(126, 94, 0.34, LIME, 'run', 8),
+  hide: `<g fill="none" stroke="${INK}" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="1 8"><path d="M43 32Q58 58 43 88M57 20Q79 58 57 98"/></g>` + bomb(22, 62, 0.18) + guy(121, 94, 0.36, PINK, 'down') + `<path d="M78 12L86 4H112L104 12Z" fill="#ffd08a" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/><path d="M104 12L112 4V86L104 95Z" fill="#d9822b" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/><path d="M78 12H104V95H78Z" fill="#ffb347" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>`,
   pads: [36, 122].map(x => `<g stroke="${INK}"><ellipse cx="${x}" cy="80" rx="34" ry="15" fill="#fff" stroke-width="3.5"/><ellipse cx="${x}" cy="80" rx="23" ry="9.5" fill="#fff" stroke="#0f7fb5" stroke-width="7"/></g><ellipse cx="${x}" cy="80" rx="8" ry="3.4" fill="#0f7fb5"/>`).join('') + guy(122, 82, 0.34, BLUE, 'wide') + `<path d="M36 60C38 6 72 2 86 24" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-dasharray="7 8"/><path d="M76 20L89 29L91 13Z" fill="${INK}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`,
-  tape: `<path d="M8 73H152V95H8Z" fill="${PURPLE}" stroke="${INK}" stroke-width="3.5"/><path d="${Array.from({ length: 6 }, (_, i) => `M${14 + i * 24} 74h9l9 10l-9 10h-9l9 -10z`).join('')}" fill="${INK}"/>` + guy(80, 90, 0.36, YELLOW, 'wide', -9, 'oh') + `<path d="M64 86Q60 92 56 95M98 85Q102 91 108 94" stroke="#fbf6ea" stroke-width="4" stroke-linecap="round" fill="none"/>`,
-  decoy: `<path d="M44 58L22 95H50Z" fill="#a97c46" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>` + guy(54, 94, 0.36, '#dcb57c', 'up', -3) + `<path d="M40 60l28 -4M46 74l20 2" stroke="#a97c46" stroke-width="3"/>` + whoosh(104, 52, 3, 12) + guy(132, 94, 0.3, BLUE, 'run', 14),
+  tape: `<path d="M8 73H152V95H8Z" fill="${PURPLE}" stroke="${INK}" stroke-width="3.5"/><path d="${Array.from({ length: 6 }, (_, i) => `M${14 + i * 24} 74h9l9 10l-9 10h-9l9 -10z`).join('')}" fill="${INK}"/>` + guy(80, 90, 0.36, YELLOW, 'wide', -9, 'oh') + `<path d="M64 86Q60 92 56 95M98 85Q102 91 108 94" stroke="#ffffff" stroke-width="4" stroke-linecap="round" fill="none"/>`,
+  decoy: `<path d="M44 58L22 95H50Z" fill="#d9822b" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>` + guy(54, 94, 0.36, '#ffb347', 'up', -3) + `<path d="M40 60l28 -4M46 74l20 2" stroke="#d9822b" stroke-width="3"/>` + whoosh(104, 52, 3, 12) + guy(132, 94, 0.3, BLUE, 'run', 14),
 };
 
 /** An arena as a floor plan, straight from the map. */
@@ -155,7 +156,7 @@ function toggle(text, hint, pick) {
 function arenas(pick) {
   const el = h('div.arenas', { role: 'group', 'aria-label': 'Arena' });
   const all = [['auto', 'Auto', () => h('span.plan.any', null, '?')], ...LEVELS.map(L => [L.id, L.name, () => plan(L), themeOf(L).sky])].map(([id, name, picture, sky]) => {
-    const b = h('button', { type: 'button', style: `--sky:${sky || '#2b5a94'}`, onclick: () => { el.set(id); pick(id); } }, picture(), h('span', null, name));
+    const b = h('button', { type: 'button', style: `--sky:${sky || '#2f7bff'}`, onclick: () => { el.set(id); pick(id); } }, picture(), h('span', null, name));
     b.value = id; el.append(b);
     return b;
   });
@@ -164,6 +165,25 @@ function arenas(pick) {
 }
 
 const setting = (text, control) => h('div.row', null, h('b', null, text), control);
+
+/** What still has to happen before a trail is yours. */
+const price = (i) => { const t = C.TRAILS[i]; return t.wins ? `Win ${plural(t.wins, 'match', 'matches')}` : `Play ${plural(t.played, 'match', 'matches')}`; };
+const coin = (kind) => { const c = document.createElement('canvas'); c.width = c.height = 112; const g = c.getContext('2d'); g.translate(56, 56); drawPower(g, kind, 54); return c; };
+
+/** A dash from left to right, on a canvas of 176 by 88. */
+function drawTrail(g, i) {
+  const dot = (x, y, r, color) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = color; g.fill(); }, wave = (n) => Math.sin(n * 2.4);
+  if (i === 5) ['#ff4d5e', '#ff9a2e', '#ffe03a', '#3ddc72', '#35a8ff', '#b060ff'].forEach((c, k) => { g.fillStyle = c; g.beginPath(); g.roundRect ? g.roundRect(14, 17 + k * 9, 118, 9.5, 4) : g.rect(14, 17 + k * 9, 118, 9.5); g.fill(); });
+  else for (let n = 0; n < 11; n++) {
+    const x = 18 + n * 11, y = 44 + wave(n) * 20, s = 0.45 + n / 18;
+    if (i === 0) dot(x, y * 0.5 + 32, 15 * s, '#c9c3e8');
+    if (i === 1) { g.beginPath(); for (let k = 0; k < 10; k++) { const r = (k % 2 ? 6 : 14) * s, a = k * Math.PI / 5 + n; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); g.fillStyle = '#ffc21c'; g.strokeStyle = INK; g.lineWidth = 2; g.fill(); g.stroke(); }
+    if (i === 2) { dot(x, y, 12 * s, '#9fdcff'); dot(x - 3 * s, y - 4 * s, 3.5 * s, '#fff'); }
+    if (i === 3) { dot(x, y * 0.6 + 18, 21 * s, '#ff5a1c'); dot(x + 3, y * 0.6 + 18, 13 * s, '#ffc21c'); }
+    if (i === 4) { g.save(); g.translate(x, y); g.rotate(n); g.beginPath(); g.ellipse(0, 0, 13 * s, 7 * s, 0, 0, 7); g.fillStyle = n % 3 ? '#ff8fbe' : '#ffc9df'; g.fill(); g.restore(); }
+  }
+  dot(150, 44, 20, INK); dot(150, 44, 16, '#2f7bff');
+}
 
 // --- the screens ----------------------------------------------------------------------------------------
 // make(ui) returns { el, main, show(data), update(view, dt), online(), fresh(), back() }, all but el optional.
@@ -203,6 +223,12 @@ const MAKE = {
       b.face = face;
       return b;
     });
+    const trails = C.TRAILS.map((t, i) => {
+      const pic = document.createElement('canvas'), text = h('small'), b = h('button.trail', { type: 'button', onclick: () => { app.setWho({ trail: i }); wear(); } }, pic, text);
+      pic.width = 176; pic.height = 88; drawTrail(pic.getContext('2d'), i); b.text = text;
+      return b;
+    });
+    const wear = () => trails.forEach((b, i) => { const got = C.earned(i, app.store.data); flag(b, 'disabled', !got); mark(b, 'aria-pressed', app.who().trail === i); say(b.text, got ? C.TRAILS[i].name : price(i)); });
     let shown = '', seen = null;
     const set = ({ color, hat }) => {
       big.set(color, hat);
@@ -212,9 +238,9 @@ const MAKE = {
     return {
       ...ui.sheet('who', 'Your courier', [
         h('div.pass', null, big.el, h('div', null, h('label', { for: 'my-name' }, 'Name'), input)),
-        h('div.picks', null, h('div.swatches', { role: 'group', 'aria-label': 'Colour' }, colors), h('div.hats', { role: 'group', 'aria-label': 'Hat' }, hats)),
+        h('div.picks', null, h('div.swatches', { role: 'group', 'aria-label': 'Colour' }, colors), h('div.hats', { role: 'group', 'aria-label': 'Hat' }, hats), h('p.sub', null, 'Dash trail'), h('div.trails', { role: 'group', 'aria-label': 'Dash trail' }, trails)),
       ], [button('.blue.wide', 'Done', () => ui.back())]),
-      show() { input.value = app.who().name; seen = null; shown = ''; for (const b of colors) flag(b, 'disabled', false); set(look()); },
+      show() { input.value = app.who().name; seen = null; shown = ''; for (const b of colors) flag(b, 'disabled', false); set(look()); wear(); },
       update(view) { // in a party every colour is worn once: whatever friends wear is taken
         if (!app.session || app.solo || view.members === seen) return;
         seen = view.members;
@@ -238,6 +264,7 @@ const MAKE = {
     return {
       ...ui.sheet('help', 'How to play', [
         h('div.rules', null, card('give', 'Got the bomb? Run into somebody. It is theirs now.', '0 -22 160 120'), card('tick', 'Nobody knows when it goes off. Last one standing wins.', '0 -8 160 120')),
+        h('div.powers', null, POWER_NAMES.map((name, i) => h('figure', null, coin(i), h('figcaption', null, h('b', null, name), ['Run faster', 'Stops one bomb', 'Stuns who is near'][i])))),
         h('div.tricks', null, card('dash', 'Dash through boxes'), card('lock', 'Lock doors behind you'), card('hide', 'Stand still behind walls'), card('pads', 'Teleport'), card('tape', 'Arm sticky tape'), card('decoy', 'Send a decoy')),
         ui.app.touch ? [thumbs, matchMedia('(any-pointer: fine)').matches && keys] : keys, // a tablet may have a keyboard and a mouse, a phone has not
       ]),
@@ -327,7 +354,7 @@ const MAKE = {
   },
 
   invite(ui) {
-    const { app } = ui, face = ui.face(h('span.portrait')), from = h('dd'), status = h('p.status', { role: 'status' });
+    const { app } = ui, face = ui.face(h('span.portrait')), from = h('span'), status = h('p.status', { role: 'status' });
     const name = h('input', {
       type: 'text', maxlength: C.NAME_MAX, 'aria-label': 'Your name', placeholder: 'Your name', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'done',
       oninput: () => { const n = cleanName(name.value); if (n) app.setWho({ name: n }); }, onblur: fresh,
@@ -336,9 +363,8 @@ const MAKE = {
     const go = button('.main.big.wide', 'Join', () => { if (app.online.state === 'ready') app.join(code, true); else { eager = true; online(); } });
     const solo = button('.wide', 'Play solo instead', () => { app.invite = ''; app.play(); });
     const el = h('section.screen.title.invite', { 'aria-label': 'You are invited' },
-      h('div.label.parcel', null, logo, h('dl.address', null, h('div', null, h('dt', null, 'From'), from), h('div', null, h('dt', null, 'To'), h('dd', null, name))),
-        h('dl.facts', null, h('div', null, h('dt', null, 'Contents'), h('dd', null, '1 bomb, ticking')), h('div', null, h('dt', null, 'Couriers'), h('dd', null, '2 to 10')))),
-      h('nav.menu', { 'aria-label': 'Menu' }, status, go, h('div.two', null, h('button.btn.me', { type: 'button', onclick: () => ui.open('who') }, face.el, 'Change look'), solo)));
+      h('div.parcel', null, logo),
+      h('nav.menu', { 'aria-label': 'Menu' }, h('div.box.card-in', null, h('p', null, h('b', null, from), ' invites you to play'), name), status, go, h('div.two', null, h('button.btn.me', { type: 'button', onclick: () => ui.open('who') }, face.el, 'Change look'), solo)));
     let code = '', eager = false;
     function fresh() { const w = app.who(); face.set(w.color, w.hat); name.value = app.store.data.named ? w.name : ''; } // a name nobody chose looks like a part of the label
     const online = () => {
@@ -479,7 +505,7 @@ const MAKE = {
 
   results(ui) {
     const { app } = ui;
-    const face = ui.face(h('span.portrait.big'), BIG_PIC), who = h('b'), place = h('h2'), how = h('p'), rows = h('tbody'), tally = h('ul.tally'), clutch = h('p.clutch'), wins = h('p.small');
+    const face = ui.face(h('span.portrait.big'), BIG_PIC), who = h('b'), place = h('h2'), how = h('p'), rows = h('tbody'), tally = h('ul.tally'), clutch = h('p.clutch'), wins = h('p.small'), prize = h('p.prize');
     const sub = h('small'), label = h('span', null, 'Play again'), again = button('.main.big', '', () => app.again()), out = button('.big.out', '', () => (app.solo ? app.leave() : lead() ? app.toLobby() : ui.open('leave')));
     again.append(label, sub);
     const confetti = h('div.confetti', { 'aria-hidden': 'true' }, Array.from({ length: 16 }, (_, i) => h('i', { style: `--i:${i};left:${(i * 61) % 97}%` })));
@@ -488,7 +514,7 @@ const MAKE = {
         h('header', null, confetti, face.el, h('div', null, who, h('span.stamp', null, 'Employee of', h('br'), 'the minute'))),
         h('div.scroll', null,
           h('div.verdict', null, place, how, clutch, wins),
-          h('div.board', null, h('table', null, h('thead', null, h('tr', null, h('th'), h('th', null, 'Courier'), h('th', null, 'Passed on'), h('th', null, 'Held'))), rows)), tally)),
+          h('div.board', null, h('table', null, h('thead', null, h('tr', null, h('th'), h('th', null, 'Courier'), h('th', null, 'Passed on'), h('th', null, 'Held'))), rows)), prize, tally)),
       h('div.actions', null, out, again));
     const lead = () => { const v = app.world.view; return v.member?.[0] === v.leader; };
     return {
@@ -503,6 +529,10 @@ const MAKE = {
           f.set(c?.color || 0, c?.hat || 0);
           return h('tr' + (slot === v.me ? '.me' : ''), null, h('td', null, pos), h('td', null, h('span', null, f.el, h('span', null, c?.name || '', won ? [' ', h('small', null, plural(won, 'win'))] : null))), h('td', null, passes), h('td', null, secs(held) + '\u00a0s'));
         }));
+        const { played, wins: won0 } = app.store.data, mineToo = v.me >= 0 && scores.some(s => s[0] === v.me && s[1] === 1), before = { played: played - 1, wins: won0 - (mineToo ? 1 : 0) };
+        const fresh = C.TRAILS.findIndex((t, i) => C.earned(i, app.store.data) && !C.earned(i, before)), next = C.TRAILS.findIndex((t, i) => !C.earned(i, app.store.data));
+        prize.hidden = !mine || (fresh < 0 && next < 0); prize.classList.toggle('won', fresh >= 0);
+        say(prize, fresh >= 0 ? `New dash trail: ${C.TRAILS[fresh].name}! Pick it under your name.` : next >= 0 ? `Next dash trail: ${C.TRAILS[next].name}. ${price(next)}.` : '');
         place.hidden = tally.hidden = wins.hidden = !mine;
         clutch.hidden = !mine?.[4];
         if (!mine) { say(how, 'You watched this one. You are in the next.'); return; }

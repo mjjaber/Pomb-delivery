@@ -18,7 +18,7 @@ const HEAR_ME = 2000; // so often a page says where it is while it has nobody, f
 const DEAF = 1500; // nothing over a direct line for this long: use the relay as well
 const LOST = 12e3, ASLEEP = 130e3; // a silent page is gone after this; one that said it would be away has longer
 /** What moves in a snapshot. The rest of it (names, settings, arena) is sent once and then referred to. */
-const MOVING = new Set(['q', 't', 'p', 'b', 'd', 'a', 'k', 'c', 'y', 'ev', 'n', 'aw', 'pt', 'w']);
+const MOVING = new Set(['q', 't', 'p', 'b', 'd', 'a', 'k', 'o', 'c', 'y', 'ev', 'n', 'aw', 'pt', 'w']);
 
 const utf = new TextEncoder(), text = new TextDecoder();
 const now = () => performance.now();

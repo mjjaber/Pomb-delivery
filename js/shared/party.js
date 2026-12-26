@@ -61,7 +61,7 @@ export class Party {
       if (r) { r.id = ''; r.bot = this.cfg.skill; } // and their courier with it
       this.members.splice(this.members.indexOf(o), 1);
     }
-    m = { id: String(id).slice(0, 64), name: '', color: -1, hat: 0, slot: -1, wins: 0, gone: 0, goneT: 0, idle: 0, away: false, last: 0, n: -1, cmd: 0 };
+    m = { id: String(id).slice(0, 64), name: '', color: -1, hat: 0, trail: 0, slot: -1, wins: 0, gone: 0, goneT: 0, idle: 0, away: false, last: 0, n: -1, cmd: 0 };
     this.members.push(m);
     this.profile(id, info);
     if (this.phase === RESULTS && this.present().length === 2) this.pt = 0; // company at last: let them arrive before the next match begins by itself
@@ -82,7 +82,7 @@ export class Party {
     if (!own && !free.length) return;
     const r = own || free.find(o => o.color === m.color) || free[Math.floor(this.rnd() * free.length)];
     if (!this.roster.some(o => o.color === m.color)) r.color = m.color;
-    r.id = m.id; r.name = m.name; r.hat = m.hat; r.bot = -1;
+    r.id = m.id; r.name = m.name; r.hat = m.hat; r.trail = m.trail; r.bot = -1;
     m.slot = r.slot; m.idle = 0;
     const p = M.players[r.slot];
     p.name = r.name; p.color = r.color; p.hat = r.hat;
@@ -95,6 +95,7 @@ export class Party {
     if (!m || !info) return;
     m.name = cleanName(info.name) || m.name || `Courier ${this.members.indexOf(m) + 1}`;
     m.hat = int(info.hat, 0, C.HATS.length - 1, m.hat);
+    m.trail = int(info.trail, 0, C.TRAILS.length - 1, m.trail);
     const want = int(info.color, 0, C.COLORS.length - 1, 0);
     const used = new Set(this.members.filter(o => o !== m && !o.gone).map(o => o.color));
     if (!used.has(want)) m.color = want;
@@ -160,6 +161,7 @@ export class Party {
       if (this.match && m.slot >= 0 && !m.gone && this.match.players[m.slot]?.brain) this.match.setBot(m.slot, -1);
       return;
     }
+    if (c.k === 'emote') { if (this.match && m.slot >= 0 && this.phase !== LOBBY) this.match.emote(m.slot, int(c.n, 0, C.EMOTES - 1)); return; }
     if (c.k === 'auto') { this.cover(m); return; } // put the phone down while holding the bomb
     if (c.k === 'me') { if (this.phase === LOBBY || this.phase === RESULTS) this.profile(id, c); return; }
     const boss = this.leader();
@@ -185,7 +187,7 @@ export class Party {
     if (!people.length && !this.attract) return;
     const total = Math.max(C.MIN_PLAYERS, people.length, this.cfg.size);
     const colors = new Set(people.map(m => m.color));
-    const roster = people.map((m, i) => { m.slot = i; m.last = 0; m.idle = 0; m.n = -1; return { slot: i, name: m.name, color: m.color, hat: m.hat, bot: -1, id: m.id }; });
+    const roster = people.map((m, i) => { m.slot = i; m.last = 0; m.idle = 0; m.n = -1; return { slot: i, name: m.name, color: m.color, hat: m.hat, trail: m.trail, bot: -1, id: m.id }; });
     for (const m of this.members) if (!people.includes(m)) m.slot = -1;
     const taken = new Set(roster.map(r => r.name));
     const names = C.BOT_NAMES.filter(n => !taken.has(n));
@@ -196,7 +198,7 @@ export class Party {
       roster.push({
         slot: roster.length, color, bot: this.cfg.skill, id: '',
         name: names.splice(Math.floor(this.rnd() * names.length), 1)[0],
-        hat: Math.floor(this.rnd() * C.HATS.length),
+        hat: Math.floor(this.rnd() * C.HATS.length), trail: Math.floor(this.rnd() * C.TRAILS.length),
       });
     }
     this.level = nextLevel(this.cfg.map, total, this.turn);
@@ -278,7 +280,7 @@ export class Party {
     const s = {
       v: C.PROTOCOL, e: this.epoch, q: ++this.seq, code: this.code, open: (this.open ? 1 : 0) | (this.auto ? 2 : 0) | (this.standIn ? 4 : 0),
       ph: this.phase, turn: this.turn, cfg: [this.cfg.size, this.cfg.skill, this.cfg.map],
-      m: this.members.map(m => [m.id, m.name, m.color, m.hat, m.slot, m.wins, (m.gone ? 1 : 0) | (m.away ? 2 : 0), m.last, m.cmd]),
+      m: this.members.map(m => [m.id, m.name, m.color, m.hat, m.slot, m.wins, (m.gone ? 1 : 0) | (m.away ? 2 : 0), m.last, m.cmd, m.trail]),
     };
     const M = this.match;
     if (this.wait > 0 && this.phase === LOBBY) s.aw = Math.ceil(this.wait);
@@ -287,10 +289,12 @@ export class Party {
     if (this.rush) s.ff = 1;
     s.lv = this.level.id;
     s.t = Math.min(9999, f(M.t, 100)); // somebody may look at the results for a very long time
-    s.r = this.roster.map(r => [r.slot, r.name, r.color, r.hat, M.players[r.slot].bot]);
+    s.r = this.roster.map(r => [r.slot, r.name, r.color, r.hat, M.players[r.slot].bot, r.trail]);
     s.p = M.list.map(p => [p.slot, f(p.m.x, 100), f(p.m.y, 100), f(p.m.vx, 10), f(p.m.vy, 10), f(p.m.ang, 100) % 629,
       (p.alive ? 1 : 0) | (p.dash ? 2 : 0) | (M.t < p.stunTo ? 4 : 0) | (p.brain ? 8 : 0) | (p.back > 0 ? 16 : 0), p.stunSeq, f(p.stunDur, 20), p.place, f(p.outT, 10), p.by, f(p.held, 10), p.passes,
-      p.lives, p.seq, p.alive ? f(Math.max(0, p.back), 10) : Math.ceil(Math.max(0, p.ghostT - M.t) * 10)]); // rounded up: whoever sees "ready" is not refused
+      p.lives, p.seq, p.alive ? f(Math.max(0, p.back), 10) : Math.ceil(Math.max(0, p.ghostT - M.t) * 10), // rounded up: whoever sees "ready" is not refused
+      f(Math.max(0, p.turboTo - M.t), 10), f(Math.max(0, p.shieldTo - M.t), 10)]);
+    s.o = M.gifts.map(g => [g.spot, g.kind]);
     s.b = M.bombs.map(b => [b.id, b.slot, !b.on ? -1 : b.fizz ? C.HEAT_TOP + 1 : M.heat(b), f(b.drop, 10), b.giver, f(b.passT, 10)]);
     s.d = M.doors.map(d => [f(d.lock, 10), f(d.cd, 10)]);
     s.a = M.traps.map(t => [t.owner, f(t.cd, 10), f(t.life, 10)]);
@@ -308,11 +312,11 @@ export class Party {
   static restore(s, seed = 1, epoch = s.e + 1) {
     const P = new Party({ code: s.code, seed, open: !!(s.open & 1), auto: !!(s.open & 2), standIn: !!(s.open & 4), size: s.cfg[0], skill: s.cfg[1], map: s.cfg[2] });
     P.epoch = epoch; P.seq = s.q; P.turn = s.turn; P.phase = s.ph;
-    P.members = s.m.map(m => ({ id: m[0], name: m[1], color: m[2], hat: m[3], slot: m[4], wins: m[5], gone: m[6] & 1, goneT: 0, idle: 0, away: !!(m[6] & 2), last: m[7], n: -1, cmd: m[8] || 0 }));
+    P.members = s.m.map(m => ({ id: m[0], name: m[1], color: m[2], hat: m[3], slot: m[4], wins: m[5], gone: m[6] & 1, goneT: 0, idle: 0, away: !!(m[6] & 2), last: m[7], n: -1, cmd: m[8] || 0, trail: m[9] || 0 }));
     P.wait = s.aw || (P.auto && s.ph === LOBBY ? C.OPEN_WAIT : 0);
     if (!s.r) return P;
     P.level = levelById(s.lv);
-    P.roster = s.r.map(r => ({ slot: r[0], name: r[1], color: r[2], hat: r[3], bot: r[4], id: (s.m.find(m => m[4] === r[0]) || [''])[0] }));
+    P.roster = s.r.map(r => ({ slot: r[0], name: r[1], color: r[2], hat: r[3], bot: r[4], trail: r[5] || 0, id: (s.m.find(m => m[4] === r[0]) || [''])[0] }));
     const M = P.match = new Match({ level: P.level, roster: P.roster, seed });
     M.t = s.w >= 0 ? s.t / 100 : Math.min(s.t / 100, C.MATCH_TIME - 4);
     M.events.length = 0; M.eid = (s.n || 1000) + 20; // ahead of anything the last host may still have said
@@ -321,6 +325,7 @@ export class Party {
       p.m.x = p.px = d[1] / 100; p.m.y = p.py = d[2] / 100; p.m.vx = d[3] / 10; p.m.vy = d[4] / 10; p.m.ang = d[5] / 100;
       p.alive = !!(d[6] & 1); p.stunSeq = d[7]; p.stunDur = d[8] / 20; p.place = d[9]; p.outT = d[10] / 10; p.by = d[11]; p.held = d[12] / 10; p.passes = d[13];
       p.lives = d[14]; p.seq = d[15]; if (p.alive) p.back = d[16] / 10; else p.ghostT = M.t + d[16] / 10;
+      if (d[17]) p.turboTo = M.t + d[17] / 10; if (d[18]) p.shieldTo = M.t + d[18] / 10;
     }
     M.bombs = [];
     for (const d of s.b) {
@@ -343,6 +348,7 @@ export class Party {
       M.decoys.push({ id: d[0], slot: d[1], m, life: d[8] / 10, bomb: !!d[7], dir: d[6] / 100, turn: 0.5 });
       M.decoyId = Math.max(M.decoyId, d[0]);
     }
+    M.gifts = (s.o || []).map(g => ({ spot: g[0], kind: g[1] })); M.nextGift = Math.max(C.GIFT_FIRST, M.t + 3);
     M.nextDrop = Math.max(4, M.t + 0.8);
     s.d.forEach((d, i) => { M.doors[i].lock = d[0] / 10; M.doors[i].cd = d[1] / 10; M.dyn.door[i] = d[0] > 0 ? 1 : 0; });
     s.a.forEach((a, i) => { M.traps[i].owner = a[0]; M.traps[i].cd = a[1] / 10; M.traps[i].life = a[2] / 10; });

@@ -66,6 +66,8 @@ export class Match {
     this.bombs = [];
     this.bombId = 0;
     this.nextDrop = 4;
+    this.gifts = []; // power-ups lying about: { spot, kind }
+    this.nextGift = C.GIFT_FIRST; this.lastKind = -1;
     this.doors = level.doors.map(() => ({ lock: 0, cd: 0, by: -1 }));
     this.padCd = new Float32Array(level.pairs);
     this.traps = level.traps.map(() => ({ owner: -1, cd: 0, life: 0 }));
@@ -97,7 +99,7 @@ export class Match {
         m: newMover(s.x, s.y, Math.atan2(level.h / 2 - s.y, level.w / 2 - s.x)),
         px: s.x, py: s.y, // where it was last tick, for swept touches
         age: 0, dash: false, moved: false, // people: age of the last report
-        stunSeq: 0, stunDur: 0, stunTo: -9, decoyCd: 0, spareCd: 0, // the clock starts before 0. spareCd: see setBot
+        stunSeq: 0, stunDur: 0, stunTo: -9, decoyCd: 0, spareCd: 0, turboTo: -9, shieldTo: -9, safeTo: -9, emoteT: -9, // the clock starts before 0. spareCd: see setBot
         brain: r.bot >= 0 ? new Brain(r.slot, r.bot, this.rnd) : null,
         inp: { mx: 0, my: 0, dash: false }, did: (type, a) => this.act(r.slot, type, a),
         place: 0, outT: -1, by: -1,
@@ -337,12 +339,53 @@ export class Match {
     }
     this.stepDecoys(dt);
     if (!this.over) {
+      this.stepGifts();
       this.stepBombs(dt);
       this.dropBombs();
       if (this.alive <= 1) this.finish(); else if (this.t >= MATCH_TIME) this.timeUp();
     }
     for (const p of this.list) { p.px = p.m.x; p.py = p.m.y; }
     while (this.events.length && this.t - this.events[0].at > 1.6) this.events.shift();
+  }
+
+  // --- power-ups ---------------------------------------------------------------
+
+  stepGifts() {
+    if (this.t >= this.nextGift && this.gifts.length < C.GIFT_MAX && this.t < MATCH_TIME - 5) {
+      // Never right under somebody's feet: it is there to be run for.
+      const free = this.L.gifts.map((s, i) => i).filter(i => !this.gifts.some(g => g.spot === i) && !this.list.some(p => this.here(p) && Math.hypot(p.m.x - this.L.gifts[i].x, p.m.y - this.L.gifts[i].y) < 2.5));
+      if (free.length) {
+        const kind = (this.lastKind + 1 + Math.floor(this.rnd() * (this.lastKind < 0 ? 3 : 2))) % 3; // not the same twice running
+        this.gifts.push({ spot: free[Math.floor(this.rnd() * free.length)], kind }); this.lastKind = kind;
+      }
+      this.nextGift = this.t + (free.length ? C.GIFT_EVERY : 0.5);
+    }
+    for (let i = this.gifts.length - 1; i >= 0; i--) {
+      const g = this.gifts[i], s = this.L.gifts[g.spot];
+      let who = null, near = C.GIFT_R;
+      for (const p of this.list) { const d = this.here(p) ? Math.hypot(p.m.x - s.x, p.m.y - s.y) : 9; if (d < near) { near = d; who = p; } }
+      if (!who) continue;
+      this.gifts.splice(i, 1); this.nextGift = Math.max(this.nextGift, this.t + 2);
+      this.power(who, g.kind, s);
+    }
+  }
+
+  power(p, kind, s) {
+    let hit = 0;
+    if (kind === C.POWER.TURBO) { p.turboTo = this.t + C.TURBO_TIME; p.m.dashCd = 0; }
+    if (kind === C.POWER.SHIELD) p.shieldTo = this.t + C.SHIELD_TIME;
+    if (kind === C.POWER.FREEZE) for (const q of this.list) {
+      if (q === p || !this.here(q) || this.t < q.shieldTo || Math.hypot(q.m.x - p.m.x, q.m.y - p.m.y) > C.FREEZE_R || !sees(this.L, this.dyn, p.m.x, p.m.y, q.m.x, q.m.y)) continue;
+      this.stun(q, C.FREEZE_TIME); hit |= 1 << q.slot;
+    }
+    this.emit(EV.POWER, p.slot, kind, s.x, s.y, hit);
+  }
+
+  /** A face over somebody's head. */
+  emote(slot, n) {
+    const p = this.players[slot];
+    if (!p || !this.here(p) || this.t < p.emoteT + C.EMOTE_GAP) return;
+    p.emoteT = this.t; this.emit(EV.EMOTE, slot, n);
   }
 
   timers(dt) {
@@ -380,7 +423,7 @@ export class Match {
     }
     const seq = (p.seq + 1) % 100;
     p.m = newMover(best.x, best.y, Math.atan2(this.L.h / 2 - best.y, this.L.w / 2 - best.x));
-    p.px = p.ax = best.x; p.py = p.ay = best.y; p.seq = seq; p.back = 0; p.age = 0; p.still = 0; p.dash = false; p.stunTo = 0;
+    p.px = p.ax = best.x; p.py = p.ay = best.y; p.seq = seq; p.back = 0; p.age = 0; p.still = 0; p.dash = false; p.stunTo = 0; p.turboTo = p.shieldTo = -9; p.safeTo = this.t + 1;
     if (p.brain) p.brain = new Brain(p.slot, p.bot, this.rnd);
     this.emit(EV.BACK, p.slot, best.x, best.y);
   }
@@ -406,6 +449,7 @@ export class Match {
       if (!this.over) p.brain.step(this, p, dt, inp);
       const b = this.bombOf(p.slot), o = this.opt;
       o.slot = p.slot; o.speed = b ? C.holdSpeed(this.heat(b) / C.HEAT_TOP) : C.RUN_SPEED; o.dashCd = b ? C.DASH_CD_HOLD : C.DASH_CD; o.carrier = !!b;
+      if (this.t < p.turboTo) { o.speed *= C.TURBO; o.dashCd /= 2; }
       stepMover(m, inp, dt, this.world, o, p.did);
       p.dash = m.dashT > 0;
     } else {
@@ -482,7 +526,9 @@ export class Match {
   /** How long the silent beat may last. People hear it late, so their own page ends it (ACT.BLOW). */
   beat(b) { return this.players[b.slot].brain ? C.FIZZ : C.FIZZ_MAX; }
 
-  canPass(b, q) {
+  canPass(b, q) { return this.t >= q.shieldTo && this.t >= q.safeTo && this.mayPass(b, q); }
+
+  mayPass(b, q) {
     if (!b.on || !this.here(q) || q.slot === b.slot || this.targeted(q.slot)) return false;
     if (this.t < b.passT + C.PASS_STUN) return false; // still signing for it
     return !(q.slot === b.giver && this.t < b.passT + C.NO_RETURN);
@@ -496,6 +542,7 @@ export class Match {
     from.passes++; q.got++;
     from.m.dashCd = 0; // a delivery well done: the dash is ready again, to get clear
     this.stun(q, C.PASS_STUN);
+    if (from.brain && this.rnd() < 0.3) this.emote(from.slot, 0); else if (q.brain && this.rnd() < 0.3) this.emote(q.slot, 2);
     this.emit(EV.PASS, from.slot, q.slot, r1(q.m.x), r1(q.m.y));
   }
 
@@ -516,8 +563,11 @@ export class Match {
         continue;
       }
       h.held += dt; h.idle = 0;
-      const q = this.touched(b, h);
-      if (q) this.pass(b, q);
+      const q = this.touched(b, h, false);
+      if (q) this.pass(b, q); else {
+        const s = this.touched(b, h, true);
+        if (s) { s.shieldTo = -9; s.safeTo = this.t + C.SHIELD_SAFE; this.stun(h, C.SHIELD_STUN); this.emit(EV.BLOCK, s.slot, h.slot); }
+      }
       this.popDecoys(b, this.players[b.slot]);
       // The ticking stops, one silent beat, then the blast. A touch in that beat, or one still on its way here, counts.
       if (b.fizz ? this.t >= b.fizz : this.t >= MATCH_TIME - 0.01) this.boom(b);
@@ -526,11 +576,11 @@ export class Match {
     }
   }
 
-  /** Nearest courier the holder touched during this tick, following both of their paths. */
-  touched(b, h) {
+  /** Nearest courier the holder touched during this tick, following both of their paths. shielded: only those a shield protects. */
+  touched(b, h, shielded) {
     let best = null, bd = C.TOUCH;
     for (const q of this.list) {
-      if (!this.canPass(b, q)) continue;
+      if (shielded ? this.t >= q.shieldTo || !this.mayPass(b, q) : !this.canPass(b, q)) continue;
       const ax = q.px - h.px, ay = q.py - h.py;
       const bx = q.m.x - h.m.x - ax, by = q.m.y - h.m.y - ay;
       const len = bx * bx + by * by;
@@ -632,7 +682,7 @@ export class Match {
   finish() {
     if (this.over) return;
     this.over = true;
-    this.bombs.length = 0;
+    this.bombs.length = this.gifts.length = 0;
     const w = this.list.find(p => p.alive);
     if (w) { w.place = 1; this.winner = w.slot; }
     this.emit(EV.WIN, this.winner);

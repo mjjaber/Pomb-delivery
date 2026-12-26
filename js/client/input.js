@@ -6,6 +6,7 @@
 
 import { PLAY, COUNT, DASH_CD, DASH_CD_HOLD, DECOY_CD } from '../shared/const.js';
 import { rectDist } from '../shared/match.js';
+import { drawEmote } from './gfx/faces.js';
 
 // The stick gives a direction, never a slow walk. Distances in px.
 const DEAD = 8, FULL = 14;
@@ -26,7 +27,7 @@ function snap(a) {
 
 const STEER = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 const DOES = { Space: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash', KeyJ: 'dash', KeyQ: 'decoy', KeyK: 'decoy', KeyE: 'use', KeyL: 'use',
-  Escape: 'pause', KeyP: 'pause', KeyM: 'sound', Enter: 'again' };
+  Escape: 'pause', KeyP: 'pause', KeyM: 'sound', Enter: 'again', Digit1: 'm0', Digit2: 'm1', Digit3: 'm2', Digit4: 'm3' };
 const NAMES = { touch: {}, keys: { dash: 'Space', decoy: 'Q', use: 'E' }, pad: { dash: 'A', decoy: 'X', use: 'Y' } };
 /** The letters on our keys. Keys count by their place: where others read WASD and Q, a French keyboard says ZQSD and A. */
 export const PRINTED = { KeyW: 'W', KeyA: 'A', KeyQ: 'Q' };
@@ -57,6 +58,8 @@ const MARKUP = `<i class="roof"></i>
   ${key('decoy', `<i class="fill"><i></i></i>${face('decoy', 'Decoy')}`)}
   ${key('use', face('lock', 'Lock') + face('arm', 'Arm') + face('set', 'Set'))}
   ${key('pause', face('pause') + face('leave'))}
+  ${key('emote', '<canvas></canvas>')}
+  ${[0, 1, 2, 3].map(n => key('mood m' + n, '<canvas></canvas>')).join('')}
   <i class="mark"><i></i></i>`;
 
 /** An animation made ahead of time and played as often as needed, so nothing is created while a match runs. */
@@ -115,6 +118,9 @@ export class Input {
     const $ = (s) => root.querySelector(s);
     this.keys = ['dash', 'decoy', 'use', 'pause'].map(n => new Key(n, $('.key.' + n)));
     [this.dash, this.decoy, this.use, this.stop] = this.keys;
+    this.faces = new Key('emote', $('.key.emote')); this.moods = [0, 1, 2, 3].map(n => new Key('mood', $('.key.m' + n)));
+    this.keys.push(this.faces, ...this.moods); this.out_ = 0; // until when the four faces are out
+    [this.faces, ...this.moods].forEach((k, i) => { const c = k.el.querySelector('canvas'), g = c.getContext('2d'); c.width = c.height = 88; g.translate(44, 44); drawEmote(g, Math.max(0, i - 1), 43); });
     this.stick = $('.stick'); this.ring = $('.ring'); this.knob = $('.knob'); this.roof = $('.roof'); this.mark = $('.mark');
     this.ripple = ready($('.mark i'), [{ transform: 'scale(.3)', opacity: 1 }, { transform: 'scale(1)', opacity: 0 }], { duration: 420, easing: 'ease-out' });
     this.kind = null; this.taught = null;
@@ -167,6 +173,7 @@ export class Input {
     if (this.stage === 'play') this.steer(); else out.mx = out.my = 0;
     out.dash = this.due('dash', v); out.decoy = this.due('decoy', v); out.use = this.due('use', v);
     if (!live) out.mx = out.my = 0; // counting back in: the stick already shows, but nobody runs yet
+    if (this.out_ && v.now > this.out_) this.spread(false);
     if (this.stage) this.paint(v);
     return out;
   }
@@ -178,6 +185,10 @@ export class Input {
     this.asked[name] = v.now || 1e-6;
     this.app.buzz(12);
   }
+
+  /** The four faces come out, or go back in. */
+  spread(on) { this.out_ = on ? this.app.world.view.now + 4 : 0; this.root.classList.toggle('moody', !!on); this.dirty = true; }
+  feel(n) { this.spread(false); this.app.world.emote(n); this.app.buzz(10); }
 
   setSide(swapped) { this.swap = !!swapped; this.root.classList.toggle('swap', this.swap); this.dirty = true; this.releaseAll(); }
 
@@ -214,6 +225,7 @@ export class Input {
 
   setStage(stage, now) {
     if (stage === this.stage) return;
+    if (this.out_) this.spread(false);
     this.stage = stage; this.since = now; this.root.dataset.stage = stage; this.dirty = true;
     this.stop.el.dataset.kind = this.app.solo ? 'pause' : 'leave';
     if (stage !== 'play') this.releaseAll();
@@ -252,7 +264,7 @@ export class Input {
     for (const k of this.keys) {
       if (!k.r) continue; // not on screen now
       const d = Math.hypot(x - k.x, y - k.y) - k.r;
-      if (d < (k === this.stop ? SLACK / 2 : gap)) { gap = Math.min(d, gap); best = k; }
+      if (d < (k === this.stop || k === this.faces || k.name === 'mood' ? SLACK / 2 : gap)) { gap = Math.min(d, gap); best = k; }
     }
     return best;
   }
@@ -273,7 +285,8 @@ export class Input {
     try { this.root.setPointerCapture(e.pointerId); } catch { /* already gone */ }
     if (!f.key) return;
     f.key.hold(true);
-    if (f.key !== this.stop) this.press(f.key.name);
+    if (f.key === this.faces) this.spread(!this.out_); else if (this.moods.includes(f.key)) this.feel(this.moods.indexOf(f.key));
+    else if (f.key !== this.stop) this.press(f.key.name);
   }
 
   drag(e) {
@@ -403,6 +416,7 @@ export class Input {
     if (name === 'pause' && this.live) app.pause();
     if (name === 'sound') { app.set('sound', !app.store.data.sound); app.hud.tell(app.store.data.sound ? 'Sound on' : 'Sound off'); }
     if (name === 'again') app.hud.confirm();
+    if (/^m\d$/.test(name) && this.stage === 'play') this.feel(+name[1]);
   }
 
   // --- gamepad ---------------------------------------------------------------------------------

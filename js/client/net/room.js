@@ -71,21 +71,22 @@ export function cleanSnap(s) {
   if (!s || typeof s !== 'object' || s.v !== C.PROTOCOL || !isCode(s.code)) return null;
   if (![s.e, s.q, s.open, s.ph, s.turn].every(v => whole(v, 0, 1e12)) || s.ph > 3 || s.e < 1) return null;
   if (!Array.isArray(s.cfg) || !within(s.cfg[0], 2, C.MAX_PLAYERS) || !within(s.cfg[1], 0, 2) || typeof s.cfg[2] !== 'string') return null;
-  if (!rows(s.m, C.MAX_PLAYERS, m => Array.isArray(m) && m.length === 9 && typeof m[0] === 'string' && typeof m[1] === 'string' && m.slice(2).every(v => whole(v, -1, 1e12))
-    && within(m[2], 0, C.COLORS.length - 1) && within(m[3], 0, C.HATS.length - 1) && (m[4] === -1 || slot(m[4])))) return null;
+  if (!rows(s.m, C.MAX_PLAYERS, m => Array.isArray(m) && m.length === 10 && typeof m[0] === 'string' && typeof m[1] === 'string' && m.slice(2).every(v => whole(v, -1, 1e12))
+    && within(m[9], 0, C.TRAILS.length - 1) && within(m[2], 0, C.COLORS.length - 1) && within(m[3], 0, C.HATS.length - 1) && (m[4] === -1 || slot(m[4])))) return null;
   if (s.aw !== undefined && !within(s.aw, 0, 60)) return null;
   for (const m of s.m) m[1] = tidy(m[1]);
   if (s.p === undefined) return s.ph === C.LOBBY ? s : null;
   if (!LEVELS.some(l => l.id === s.lv) || !within(s.t, -1000, 10000) || !whole(s.w, -1, 9) || !whole(s.n, 0, 1e12) || (s.pt !== undefined && !within(s.pt, 0, 1e6))) return null;
   const L = levelById(s.lv);
-  if (!rows(s.r, C.MAX_PLAYERS, r => Array.isArray(r) && r.length === 5 && slot(r[0]) && typeof r[1] === 'string' && whole(r[2], 0, C.COLORS.length - 1) && whole(r[3], 0, C.HATS.length - 1) && whole(r[4], -1, 2))) return null;
-  if (!rows(s.p, C.MAX_PLAYERS, p => ints(p, 17) && slot(p[0]) && at(p, 1, L))) return null;
+  if (!rows(s.r, C.MAX_PLAYERS, r => Array.isArray(r) && r.length === 6 && whole(r[5], 0, C.TRAILS.length - 1) && slot(r[0]) && typeof r[1] === 'string' && whole(r[2], 0, C.COLORS.length - 1) && whole(r[3], 0, C.HATS.length - 1) && whole(r[4], -1, 2))) return null;
+  if (!rows(s.p, C.MAX_PLAYERS, p => ints(p, 19) && slot(p[0]) && at(p, 1, L))) return null;
   if (s.m.some(m => m[4] >= s.p.length)) return null;
   if (s.p.length !== s.r.length || s.r.length < C.MIN_PLAYERS || s.p.some((p, i) => p[0] !== i || s.r[i][0] !== i)) return null;
   if (!rows(s.b, 6, b => ints(b, 6) && slot(b[1]) && b[1] < s.p.length)) return null;
   if (!rows(s.d, 40, d => ints(d, 2)) || s.d.length !== L.doors.length) return null;
   if (!rows(s.a, 40, a => ints(a, 3) && within(a[0], -1, s.p.length - 1)) || s.a.length !== L.traps.length) return null;
   if (!rows(s.k, 12, k => whole(k, 0, 100)) || s.k.length !== L.pairs) return null;
+  if (!rows(s.o, C.GIFT_MAX + 1, g => ints(g, 2) && within(g[0], 0, L.gifts.length - 1) && within(g[1], 0, 2))) return null;
   if (!rows(s.c, L.crates.length, c => Number.isInteger(c) && c >= 0 && c < L.crates.length)) return null;
   if (!rows(s.y, 20, y => ints(y, 9) && slot(y[1]) && y[1] < s.p.length && at(y, 2, L))) return null;
   if (!rows(s.ev, 60, e => Array.isArray(e) && e.length >= 2 && e.length <= 8 && e.every(fin) && whole(e[0], 0, 1e12))) return null;
@@ -143,7 +144,7 @@ export class RoomHub {
     p.ok = o.bd === C.PROTOCOL;
     p.code = p.ok && isCode(o.p) ? o.p : '';
     p.away = !!o.h; p.listed = !!o.o; p.bye = fin(o.b) ? o.b : 0; p.follows = typeof o.f === 'string' ? o.f : '';
-    if (Array.isArray(o.w)) p.who = { name: o.w[0], color: o.w[1], hat: o.w[2] };
+    if (Array.isArray(o.w)) p.who = { name: o.w[0], color: o.w[1], hat: o.w[2], trail: o.w[3] };
     if (o.u !== p.rawU) { p.rawU = o.u; const u = o.u ? cleanReport(o.u) : null; p.word = u && { u, at }; }
     p.cmds = o.c ? cleanCmds(o.c) : null;
     if (o.s !== p.rawS) {
@@ -498,7 +499,7 @@ export class RoomSession {
     while (this.cmds.length && now - this.cmds[0][2] > 4) this.cmds.shift();
     if (now - this.hub.said < (this.urgent ? 0.004 : fast ? 0.012 : IDLE_EVERY)) return;
     this.urgent = false;
-    const w = this.who, o = { bd: C.PROTOCOL, p: this.code, w: [String(w.name || '').slice(0, 40), w.color | 0, w.hat | 0], h: null, o: null };
+    const w = this.who, o = { bd: C.PROTOCOL, p: this.code, w: [String(w.name || '').slice(0, 40), w.color | 0, w.hat | 0, w.trail | 0], h: null, o: null };
     if (this.party) { o.s = s; o.u = o.c = o.b = o.f = null; } else {
       o.s = null; o.b = this.gave || null; o.f = this.host || null;
       o.u = now - this.uAt < 0.5 ? this.u : null;

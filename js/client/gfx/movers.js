@@ -8,7 +8,7 @@
 // into a variable of the module, or in or out of a function too big to be inlined (Math.hypot too), so the busy parts
 // keep their numbers in fields and in the rows.
 
-import { program, fixed, vao, state, texture, Stream, COMMON, hex, HOLD_H, BOMB_R } from './gl.js';
+import { program, fixed, vao, state, texture, Stream, COMMON, hex, GROW, HELD as HOLD_H, BOMB_R } from './gl.js';
 import { courier, hatTable, bomb, gloss, PART, RIM, HULL, FIXED, TONES, HEAD_R, BODY_R, AXLE, BIT_CORNERS } from './models.js';
 import { COLORS, HATS, EV, COUNT, RESULTS, HEAT_TOP, PASS_STUN } from '../../shared/const.js';
 
@@ -527,9 +527,9 @@ export class Movers {
   /** Turn mood and motion into joints: one row for the graphics chip. */
   pose(c, p) {
     const { now } = this, { s, won, panic, hands } = p, mine = c.decoy && c.mine, ang = c.ang + wrap(PI / 2 - c.ang) * p.bow; // winners turn to the camera
-    const size = p.born < 0 ? 0 : p.born < 0.36 ? pop(p.born / 0.36) : 1;
+    const size = GROW * (p.born < 0 ? 0 : p.born < 0.36 ? pop(p.born / 0.36) : 1);
     hands.vis = c.vis;
-    if (c.vis <= 0 || size < 0.02 || this.rows.n + ROW > this.rows.a.length) { hands.x = c.x; hands.h = HOLD_H; hands.z = c.y; return; }
+    if (c.vis <= 0 || size < 0.02 || this.rows.n + ROW > this.rows.a.length) { hands.x = c.x; hands.h = HOLD_H * GROW; hands.z = c.y; return; }
     const o = this.rows.a, n = this.rows.n; this.rows.n += ROW;
 
     const run = mine ? 0 : p.run * (1 - p.dash), arms = s[ARMS], low = 1 - arms, tx = s[TX], tz = s[TZ];
@@ -586,7 +586,7 @@ export class Movers {
 
     this.weather(c, p, n);
     // where a bomb sits in these hands
-    hands.x = x + tx * HOLD_H * 0.5; hands.h = HOLD_H * mix(0.75, 1, min(size, 1)) + bob * 0.9 + (tall - 1) * 0.4; hands.z = z + tz * HOLD_H * 0.5;
+    hands.x = x + tx * HOLD_H * 0.5; hands.h = GROW * (HOLD_H * mix(0.75, 1, min(size / GROW, 1)) + bob * 0.9 + (tall - 1) * 0.4); hands.z = z + tz * HOLD_H * 0.5;
     if (c.decoy && c.holder) this.put(hands, p, p.look, mine);
   }
 
@@ -664,7 +664,7 @@ export class Movers {
     if (n + SMALL_ROW > a.length) return;
     bombs.n += SMALL_ROW;
     const k = t.step / HEAT_TOP, since = max(0, now - t.last), kick = t.fizz ? 0 : exp(-since * (9 + 5 * k)), left = t.fizz ? 0.06 : 1 - 0.115 * t.step;
-    const size = t.fizz ? 0.92 : 1 + (0.09 + 0.15 * k) * kick, rock = (0.05 + 0.16 * k) * kick * sin(since * 38);
+    const size = GROW * (t.fizz ? 0.92 : 1 + (0.09 + 0.15 * k) * kick), rock = (0.05 + 0.16 * k) * kick * sin(since * 38);
     a[n] = at.x; a[n + 1] = at.h + 0.05 * kick; a[n + 2] = at.z; a[n + 3] = size;
     // Label (+x) towards the camera, cap leaning away from it so that the fuse shows; then the rocking of a tick.
     const lean = (at.tumble - 0.5) / 2, yaw = -PI / 4 + rock / 2, sl = sin(lean), cl = cos(lean), sr = sin(rock / 2), cr = cos(rock / 2);

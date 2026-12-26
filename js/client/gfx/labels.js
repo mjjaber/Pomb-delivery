@@ -8,13 +8,14 @@
 import { program, fixed, vao, state, Stream, rounded, HEAD_H, HOLD_H, BOMB_R, DOOR_H, BOX_H } from './gl.js';
 import { sees } from '../../shared/level.js';
 import { rectDist } from '../../shared/match.js';
+import { drawPower, drawEmote } from './faces.js';
 import * as C from '../../shared/const.js';
 
 const { EV } = C;
 const TAU = Math.PI * 2;
-const INK = '#1b1a17', PAPER = '#fbf6ea', RED = '#d2362a', BLUE = '#2b5a94', GREEN = '#1f8a4c', KRAFT = '#e3c08c', AMBER = '#d9983f', YELLOW = '#ffd23f', STEEL = '#c9d3df';
-const UI = '"Barlow Semi Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif';
-const STENCIL = '"Big Shoulders Stencil", "Arial Narrow", Impact, sans-serif';
+const INK = '#1d1646', PAPER = '#ffffff', RED = '#f0304a', BLUE = '#2f6bff', GREEN = '#0fa75f', KRAFT = '#e3c08c', AMBER = '#d9983f', YELLOW = '#ffd23f', STEEL = '#c9d3df';
+const UI = 'Fredoka, "Arial Narrow", "Roboto Condensed", system-ui, sans-serif';
+const STENCIL = '"Lilita One", "Arial Narrow", Impact, sans-serif';
 
 const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
 const PLAIN = [1, 1, 1], HOT = [0.90, 0.27, 0.21], SET = [0.56, 0.78, 1];
@@ -38,7 +39,7 @@ void main() {
 }`;
 const FS = `
 in vec2 vUv; in vec4 vTint; in vec2 vLeft; uniform sampler2D uTex; out vec4 o;
-const vec3 PAPER = vec3(0.984, 0.965, 0.918);
+const vec3 PAPER = vec3(1.0);
 void main() {
   vec4 c = texture(uTex, vUv, -0.5);
   c.rgb *= vTint.rgb;
@@ -48,7 +49,7 @@ void main() {
 
 // --- the sheet -------------------------------------------------------------------------------------------------------
 
-const SHEET_W = 512, SHEET_H = 256; // CSS px; painted at twice that
+const SHEET_W = 512, SHEET_H = 512; // CSS px; painted at twice that
 const DENSITY = 2;
 const NAME_W = 124, NAME_H = 24;
 
@@ -163,7 +164,7 @@ export class Labels {
     this.names = new Array(C.MAX_PLAYERS).fill(null); this.painted = new Array(C.MAX_PLAYERS).fill('');
     this.paint([]);
     // Fonts may arrive later than this: then it is painted again, but not in the middle of a match.
-    const fonts = [`700 20px ${UI}`, `900 30px ${STENCIL}`].map(font => document.fonts?.load(font));
+    const fonts = [`600 20px ${UI}`, `30px ${STENCIL}`].map(font => document.fonts?.load(font));
     Promise.all(fonts).then(() => { this.stale = true; }, () => { /* the fallback fonts will do */ });
 
     this.tags = Array.from({ length: C.MAX_PLAYERS + 4 }, () => ({ key: '', on: false, k: 0, up: 0, lift: 0, want: 0, x: 0, y: 0, w: 0, slot: 0, lives: 0, vis: 0, far: 0 }));
@@ -172,6 +173,7 @@ export class Labels {
     this.tint = [1, 1, 1]; this.cell = { x0: 0, y0: 0, x1: 0, y1: 0 };
     this.act = { on: false, k: 0, type: '', x: 0, y: 0, latched: false, t: 0 };
     this.x = this.y = 0; // where spot() found something
+    this.moodT = new Float64Array(C.MAX_PLAYERS); this.moodN = new Uint8Array(C.MAX_PLAYERS);
     this.turn = -1; this.mode = ''; this.time = 0;
     this.sweep();
   }
@@ -179,6 +181,7 @@ export class Labels {
   sweep() {
     for (const t of this.tags) { t.key = ''; t.k = 0; }
     for (const p of this.pins) { p.id = -1; p.k = 0; }
+    this.moodT.fill(-9);
     this.act.k = this.hid = this.here = 0; this.over = false;
     this.youT = this.sentT = -9; this.youX = this.youY = this.sentX = this.sentY = 0;
   }
@@ -195,18 +198,32 @@ export class Labels {
     this.bomb = icon(bombIcon); this.open = icon(padlock, true); this.shut = icon(padlock, false); this.tape = icon(tapeRoll); this.box = icon(boxIcon);
     this.eyes = sheet.add(28, 18, eyes); this.life = sheet.add(16, 18, lifeIcon);
     const stamp = (text, color) => {
-      sheet.g.font = `900 25px ${STENCIL}`;
+      sheet.g.font = `25px ${STENCIL}`;
       const w = Math.ceil(sheet.g.measureText(text).width) + 20, h = 34;
-      return sheet.add(w + 6, h + 6, g => { g.font = `900 25px ${STENCIL}`; g.textAlign = 'center'; g.textBaseline = 'middle'; stampOn(g, text, color, w, h); });
+      return sheet.add(w + 6, h + 6, g => { g.font = `25px ${STENCIL}`; g.textAlign = 'center'; g.textBaseline = 'middle'; stampOn(g, text, color, w, h); });
     };
     sheet.g.setTransform(1, 0, 0, 1, 0, 0);
     this.noReturns = stamp('NO RETURNS', RED); this.hiding = stamp('HIDDEN', BLUE); this.fake = stamp('FAKE', INK);
     this.sent = stamp('DELIVERED', GREEN); this.set = stamp('SET', BLUE);
     this.you = sheet.add(66, 62, g => {
-      g.font = `900 32px ${STENCIL}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = `32px ${STENCIL}`; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.lineWidth = 7; g.strokeStyle = INK; g.fillStyle = PAPER;
       g.strokeText('YOU', 0, -13); g.fillText('YOU', 0, -13);
       line(g, -5, 5, 5, 5, 5, 13, 13, 13, 0, 27, -13, 13, -5, 13); g.closePath(); inked(g, PAPER, 2.8);
+    });
+    this.coins = [0, 1, 2].map(k => sheet.add(66, 66, g => drawPower(g, k, 31)));
+    this.moods = [0, 1, 2, 3].map(n => sheet.add(56, 56, g => drawEmote(g, n, 26)));
+    this.bubble = sheet.add(110, 110, g => {
+      const s = g.createRadialGradient(0, 0, 26, 0, 0, 51);
+      for (const [at, a] of [[0, 0.04], [0.6, 0.16], [0.9, 0.5], [1, 0.3]]) s.addColorStop(at, `rgba(96,180,255,${a})`);
+      disc(g, 0, 0, 51); g.fillStyle = s; g.fill(); g.lineWidth = 3.5; g.strokeStyle = 'rgba(214,240,255,.95)'; g.stroke();
+      g.lineWidth = 6; g.strokeStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(0, 0, 40, Math.PI * 1.12, Math.PI * 1.36); g.stroke(); disc(g, -14, -38, 3); g.fillStyle = '#fff'; g.fill();
+    });
+    this.ice = sheet.add(92, 100, g => {
+      line(g, -34, -36, -8, -46, 30, -38, 40, 6, 34, 40, -6, 46, -38, 36, -42, -2); g.closePath();
+      const s = g.createLinearGradient(-30, -40, 30, 40); s.addColorStop(0, 'rgba(225,250,255,.85)'); s.addColorStop(0.5, 'rgba(110,215,250,.5)'); s.addColorStop(1, 'rgba(60,170,240,.75)');
+      g.fillStyle = s; g.fill(); g.lineWidth = 4; g.strokeStyle = '#eaffff'; g.stroke();
+      g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.85)'; line(g, -26, -22, -14, -34); g.stroke(); line(g, -28, -8, -4, -32); g.stroke(); line(g, 16, 32, 28, 18); g.stroke();
     });
     this.names.fill(null);
     for (const c of chars) if (!c.decoy) this.nameTag(c);
@@ -225,7 +242,7 @@ export class Labels {
     const { sheet, names } = this;
     let wide = 0;
     const write = (g) => {
-      g.font = `700 15px ${UI}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = `600 16px ${UI}`; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.lineWidth = 5; g.strokeStyle = INK; g.fillStyle = PAPER;
       g.strokeText(name, 0, 0.5, NAME_W - 8); g.fillText(name, 0, 0.5, NAME_W - 8);
       wide = Math.min(NAME_W - 8, g.measureText(name).width);
@@ -256,6 +273,7 @@ export class Labels {
     if (paint) this.paint(v.chars);
     this.f = f; this.sprites.n = 0;
     this.zoom = clamp(Math.sqrt(f.px / 40), 1, 1.3); // couriers are bigger on a big screen: so are their labels
+    if (v.level && v.phase !== C.LOBBY) this.layToys(v, f);
     if (v.mode === 'play' && v.phase !== C.LOBBY) this.lay(v, f);
     else this.put(this.disc, -99, -99, 1, 0, 0, PLAIN); // keeps the shader warm behind the menus
     if (!this.sprites.n) return;
@@ -266,6 +284,33 @@ export class Labels {
     this.sprites.send(); gl.bindVertexArray(this.va);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.sprites.n / 16);
     gl.bindVertexArray(null);
+  }
+
+  /** What is as large as its place in the arena: power-ups hovering, bubbles and ice round couriers. */
+  layToys(v, f) {
+    const k = f.px / this.zoom;
+    for (const g of v.gifts) {
+      const age = v.now - g.born, bob = f.calm ? 0 : Math.sin(v.now * 3.2 + g.spot);
+      if (!this.spot(g.x, g.y, 0.72 + 0.1 * bob, 60)) continue;
+      const pop = age < 0.35 ? 1.25 * Math.sin(Math.min(1, age / 0.35) * 2.2) / 1.01 : 1, coin = this.coins[g.kind], turn = f.calm ? 1 : 0.86 + 0.14 * Math.cos(v.now * 2.6 + g.spot);
+      this.put(coin, this.x, this.y, 1.12 * k / coin.w * pop, 0.12 * bob, 1, PLAIN, 2, turn);
+    }
+    for (const c of v.chars) {
+      if (c.decoy || !c.here || c.vis < 0.1) continue;
+      if (c.shield > 0 && (c.shield > 1.6 || f.calm || Math.sin(v.now * 22) > -0.3) && this.spot(c.x, c.y, HEAD_H * 0.5, 60)) this.put(this.bubble, this.x, this.y, (2.05 + 0.05 * Math.sin(v.now * 5)) * k / this.bubble.w, 0, c.vis, PLAIN);
+      if (c.frozen > v.now && this.spot(c.x, c.y, HEAD_H * 0.48, 60)) this.put(this.ice, this.x, this.y, 1.55 * k / this.ice.w * Math.min(1, (c.frozen - v.now) * 8), 0, c.vis, PLAIN);
+    }
+  }
+
+  /** Faces over heads. */
+  layMoods(v, f) {
+    for (const c of v.chars) {
+      const age = v.now - this.moodT[c.slot];
+      if (c.decoy || !c.here || c.vis < 0.3 || age > 1.9) continue;
+      this.spot(c.x, c.y, c.holder ? OVER_BOMB : OVER_HEAD);
+      const size = Math.min(1, age / 0.1, (1.9 - age) / 0.12) * (1 + 0.35 * Math.max(0, 1 - age / 0.22));
+      this.put(this.moods[this.moodN[c.slot]], this.x, this.y - (c.mine ? 24 : 44) * this.zoom, size, f.calm ? 0 : 0.14 * Math.sin(v.now * 9), 1, PLAIN);
+    }
   }
 
   lay(v, f) {
@@ -281,6 +326,7 @@ export class Labels {
     this.layBombs(v, me, playing, f);
     if (this.here > 0.03) this.put(this.you, this.youX, this.youY - (f.calm ? 0 : 5 * Math.abs(Math.sin(v.now * 5))) * this.zoom, this.here, 0, 1, PLAIN);
     this.layNames(v, me, f);
+    this.layMoods(v, f);
   }
 
   /** The YOU arrow: at the start, after a pad jump and when I am back from a blast. */
@@ -295,6 +341,7 @@ export class Labels {
   listen(v) {
     for (const e of v.events) {
       if (e.type === EV.TP && e.slot === v.me) this.youT = v.now + 1.2;
+      else if (e.type === EV.EMOTE) { this.moodT[e.slot] = v.now; this.moodN[e.slot] = e.n; }
       else if (e.type === EV.BACK && e.slot === v.me) this.youT = v.now + 1.8;
       else if (e.type === EV.PASS && e.from === v.me) { this.sentT = v.now; this.sentX = e.x; this.sentY = e.y; }
     }
@@ -309,10 +356,10 @@ export class Labels {
   }
 
   /** One picture with its middle at (x, y) px. left: how much of it still has ink, from the left; more than 1 = all of it. */
-  put(s, x, y, size, ang, alpha, tint, left = 2) {
+  put(s, x, y, size, ang, alpha, tint, left = 2, thin = 1) {
     const { a } = this.sprites, n = this.sprites.n, k = size * this.zoom;
     if (n + 16 > a.length || !s) return;
-    a[n] = x; a[n + 1] = y; a[n + 2] = s.w * k; a[n + 3] = s.h * k;
+    a[n] = x; a[n + 1] = y; a[n + 2] = s.w * k * thin; a[n + 3] = s.h * k;
     a[n + 4] = s.u; a[n + 5] = s.v; a[n + 6] = s.du; a[n + 7] = s.dv;
     a[n + 8] = tint[0]; a[n + 9] = tint[1]; a[n + 10] = tint[2]; a[n + 11] = alpha;
     a[n + 12] = Math.sin(ang); a[n + 13] = Math.cos(ang); a[n + 14] = left; a[n + 15] = 0;

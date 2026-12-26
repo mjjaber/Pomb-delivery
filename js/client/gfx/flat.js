@@ -5,16 +5,18 @@
 // the processor has to do the drawing. One unit on the canvas is one tile, unless it says pixels.
 
 import { EV, COLORS, HATS, PLAY, FLOOR, WALL, BLAST_R, PAD_CD, PAD_CHASE, DROP_TIME, BELT_SPEED, NO_RETURN, SCAN_EVERY, GHOST_CLEAR } from '../../shared/const.js';
+import { drawPower, drawEmote } from './faces.js';
 import { themeOf, shadeOf, blocksOf } from './themes.js';
 import { BELT_X, BELT_Y, raycast, sees, visPoly } from '../../shared/level.js';
 
 const TAU = Math.PI * 2, TOP = -TAU / 4;
-const INK = '#1b1a17', PAPER = '#fbf6ea', RED = '#d2362a', BLUE = '#2b5a94', NAVY = '#1f3a5f', SKY = '#8fc7ff', GOLD = '#ffd23f', ORANGE = '#ff7a1a';
+const INK = '#1d1646', PAPER = '#ffffff', RED = '#f0304a', BLUE = '#2f6bff', NAVY = '#1f3a5f', SKY = '#8fc7ff', GOLD = '#ffd23f', ORANGE = '#ff7a1a';
 const KRAFT = '#cfa46a', LIGHT = '#e9c997', DARK = '#a97c46', DEEP = '#6e4d28', TAPE = '#f4e3b4', RUBBER = '#3b3a36', GREY = '#8d8a80';
-const TABLE = '#274b6d', NIGHT = '#101a26';
-const UI = '"Barlow Semi Condensed", "Arial Narrow", sans-serif', STENCIL = '"Big Shoulders Stencil", "Arial Narrow", Impact, sans-serif';
+const TABLE = '#3f2fb8', NIGHT = '#101a26';
+const UI = 'Fredoka, "Arial Narrow", sans-serif', STENCIL = '"Lilita One", "Arial Narrow", Impact, sans-serif';
 const PAIRS = [['A', BLUE], ['B', '#1f8a4c'], ['C', '#6d4a9c']];
 const FAKE = { text: 'FAKE', color: INK }, HIDDEN = { text: 'HIDDEN', color: BLUE }, KEEP_IT = { text: 'NO RETURNS', color: RED }; // rubber stamps
+const drawPower2 = (g, kind) => drawPower(g, kind, 0.5), drawMood = (g, n) => drawEmote(g, n, 0.4);
 const SOLID = [], DASHED = [0.26, 0.17], SIDES = [-1, 1];
 
 const PIXELS = { auto: 1.5, high: 2, medium: 1.25, low: 1 }; // canvas pixels per CSS pixel, at most...
@@ -138,7 +140,7 @@ const blast = { life: 0.5, over: true, draw(g, m, u, view, flat) { // over exact
   g.globalAlpha = 1 - u; star(g, m.x, m.y, 11, BLAST_R * (0.4 + 0.4 * ease(u)), BLAST_R * (0.25 + 0.2 * ease(u)), '#fff', 0.09, RED);
 } };
 const SIGNS = {
-  [EV.PASS]: ring(GOLD), [EV.TP]: ring(PAPER), [EV.ARM]: ring(PAPER), [EV.SNARE]: ring(PAPER), [EV.BACK]: ring(PAPER),
+  [EV.PASS]: ring(GOLD), [EV.TP]: ring(PAPER), [EV.ARM]: ring(PAPER), [EV.SNARE]: ring(PAPER), [EV.BACK]: ring(PAPER), [EV.POWER]: ring(GOLD),
   [EV.DASH]: dash, [EV.SMASH]: bits(LIGHT), [EV.BASH]: bits(SKY), [EV.POP]: bits(PAPER), [EV.BOOM]: blast,
 };
 
@@ -154,6 +156,7 @@ export class Flat {
     this.arenas = new Map(); this.pics = new Map(); this.painted = 0; // the size of a tile in these pictures
     this.poly = new Float32Array(1024); this.at = { x: 0, y: 0, on: false };
     this.marks = Array.from({ length: 32 }, () => ({ sign: tick, x: 0, y: 0, ang: 0, t: -9, life: 1 })); this.marked = 0;
+    this.moodT = new Float64Array(10).fill(-9); this.moodN = new Uint8Array(10);
     this.scars = Array.from({ length: 10 }, () => ({ x: 0, y: 0, turn: -2 })); this.scarred = 0;
     this.loads = Array.from({ length: 12 }, () => ({ c: null, b: null, key: null, ticks: 0 })); this.loaded = 0;
     this.stats = { fps: 60, ms: 0, scale: 1, tier: quality, calls: 0 };
@@ -276,10 +279,12 @@ export class Flat {
     for (const c of view.crates) if (c.k > 0.02) this.pic(1100, 1, c.x, c.y, c.k, paintBox);
     for (const d of view.doors) this.door(L.doors[d.id], d);
     this.targets(view);
+    for (const p of view.gifts) this.pic(1300 + p.kind, 1.3, p.x, p.y, 1 + 0.06 * Math.sin(view.now * 4), drawPower2, p.kind);
     this.signs(view, false);
     this.couriers(view, me);
     this.bombs(view);
     this.signs(view, true);
+    for (const c of view.chars) if (!c.decoy && c.here && c.vis > 0.3 && view.now - this.moodT[c.slot] < 1.8) this.pic(1310 + this.moodN[c.slot], 0.9, c.x, c.y - 1.15, 1, drawMood, this.moodN[c.slot]);
     this.tags(view, me);
     if (me && view.phase === PLAY) this.pointers(view, me);
     this.pace(view, t0);
@@ -328,6 +333,7 @@ export class Flat {
   happened(view, me) {
     const L = view.level;
     for (const e of view.events) {
+      if (e.type === EV.EMOTE) { this.moodT[e.slot] = view.now; this.moodN[e.slot] = e.n; }
       const sign = SIGNS[e.type], at = L.doors[e.door] || L.traps[e.trap] || e;
       if (!sign) continue;
       this.show(view, me, sign, at.x, at.y, e.ang);
@@ -455,6 +461,8 @@ export class Flat {
       g.globalAlpha = c.vis * (c.decoy && c.mine ? 0.65 : 1);
       g.save(); g.translate(c.x, c.y); g.rotate(c.ang + Math.sin(c.walk * 5) * 0.13 * run); g.scale(1 + 0.09 * run, 1 - 0.05 * run); // waddling along
       this.pic(c.color * 16 + c.hat, 1, 0, 0, 1, paintCourier, c.color, c.hat); g.restore();
+      if (c.shield > 0) disc(g, c.x, c.y, 0.72, 'rgba(110, 190, 255, .3)', 0.09, '#cfeaff');
+      if (c.frozen > view.now) { g.beginPath(); bar(g, c.x - 0.5, c.y - 0.5, 1, 1, 'rgba(150, 230, 255, .6)', 0.07, '#ecffff'); }
       if (c.stun) for (let i = 0; i < 3; i++) { const a = view.now * 5 + i * TAU / 3; star(g, c.x + Math.cos(a) * 0.42, c.y - 0.3 + Math.sin(a) * 0.16, 4, 0.13, 0.055, GOLD, 0.03); }
     }
     g.globalAlpha = 1;

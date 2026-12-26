@@ -15,14 +15,14 @@
 import { WALL } from '../../shared/const.js';
 
 export const THEMES = {
-  mailroom: { floor: '#e8bd80', wall: '#f7ddaf', side: '#d2a56d', ink: '#6b4420', mark: '107,68,32', shade: '#4a2a10', trim: '#8a5c2d', glow: null, lamp: '#fff0c4', around: 'wood', sky: '#2a5a8c', dark: [0.80, 0.92, 1.34], face: 'card', air: 'dust' },
-  dock: { floor: '#a9bac1', wall: ['#3c5f7d', '#f0703a', '#17a39a', '#f2b632', '#3f7fd0'], side: ['#31506b', '#d95a2b', '#12877f', '#d69a1e', '#326bb5'], ink: '#4d626d', mark: '255,205,60', shade: '#1c2f3d', trim: '#1d3344', glow: null, lamp: '#fff6dc', around: 'water', sky: '#1f8fb8', dark: [0.70, 0.98, 1.36], face: 'ribs', air: 'dust' },
-  depot: { floor: '#58b7a6', wall: '#fff3d8', side: '#f0dcb4', ink: '#1f6a62', mark: '255,250,228', shade: '#0c3f42', trim: '#f08a24', glow: null, lamp: '#eafff0', around: 'wood', sky: '#8c5a3c', dark: [0.66, 1.0, 1.24], face: 'panel', air: 'dust' },
-  garden: { floor: '#a5d765', wall: '#3fa04a', side: '#2f8740', ink: '#4c8a35', mark: '255,255,235', shade: '#1b4a2a', trim: '#1f6b38', glow: null, lamp: '#fff9b0', around: 'meadow', sky: '#57ad4e', dark: [0.70, 1.02, 1.22], face: 'leaf', air: 'petals' },
+  mailroom: { floor: '#ffd98a', wall: ['#3f7bf2', '#ff9d3c', '#22b8a8', '#8f6bf0'], side: ['#2f5fd0', '#e07d22', '#178f86', '#6f4cd0'], ink: '#a8742a', mark: '255,255,255', shade: '#7a3f1c', trim: '#ffffff', glow: null, lamp: '#fffbe0', around: 'tiles', sky: '#5b46c9', dark: [0.86, 0.80, 1.36], face: 'panel', air: 'dust' },
+  dock: { floor: '#cfe0e4', wall: ['#3c5f7d', '#f0703a', '#17a39a', '#f2b632', '#3f7fd0'], side: ['#31506b', '#d95a2b', '#12877f', '#d69a1e', '#326bb5'], ink: '#4d626d', mark: '255,205,60', shade: '#1c2f3d', trim: '#1d3344', glow: null, lamp: '#fff6dc', around: 'water', sky: '#1f8fb8', dark: [0.70, 0.98, 1.36], face: 'ribs', air: 'dust' },
+  depot: { floor: '#4cc9b4', wall: '#fff3d8', side: '#f0dcb4', ink: '#1f6a62', mark: '255,250,228', shade: '#0c3f42', trim: '#f08a24', glow: null, lamp: '#eafff0', around: 'tiles', sky: '#f08a4a', dark: [0.66, 1.0, 1.24], face: 'panel', air: 'dust' },
+  garden: { floor: '#a9e35c', wall: '#3fa04a', side: '#2f8740', ink: '#4c8a35', mark: '255,255,235', shade: '#1b4a2a', trim: '#1f6b38', glow: null, lamp: '#fff9b0', around: 'meadow', sky: '#57ad4e', dark: [0.70, 1.02, 1.22], face: 'leaf', air: 'petals' },
   cold: { floor: '#bfe8f7', wall: '#ffffff', side: '#7cc6ea', ink: '#4a9cc6', mark: '70,150,200', shade: '#1b5585', trim: '#5db6e2', glow: '#6fe0ff', lamp: '#ffffff', around: 'snow', sky: '#d4ecf8', dark: [0.62, 0.95, 1.44], face: 'ice', air: 'snow' },
-  neon: { floor: '#443a86', wall: '#2c2464', side: '#40348c', ink: '#7e70d8', mark: '64,232,255', shade: '#0b0730', trim: '#ff4fc3', glow: '#ff3fb8', lamp: '#58d8ff', around: 'grid', sky: '#1a1046', dark: [0.90, 0.72, 1.62], face: 'panel', tube: '#ff6fd0', air: 'sparks' },
-  boiler: { floor: '#857268', wall: '#c9693a', side: '#9c4a2a', ink: '#4a3a34', mark: '255,186,60', shade: '#250f0a', trim: '#ffb03a', glow: '#ff7a1c', lamp: '#ffd08a', around: 'lava', sky: '#3a1512', dark: [1.12, 0.86, 1.0], face: 'plate', tube: '#ffb347', air: 'embers' },
-  orbit: { floor: '#b4bde0', wall: '#f3f5ff', side: '#c4ccec', ink: '#6d79b4', mark: '92,110,190', shade: '#1a1f52', trim: '#38c8ff', glow: '#3fd2ff', lamp: '#e6f4ff', around: 'space', sky: '#0b0c2c', dark: [0.74, 0.86, 1.54], face: 'panel', tube: '#5fe0ff', air: 'stars' },
+  neon: { floor: '#4a3cae', wall: '#2c2464', side: '#40348c', ink: '#7e70d8', mark: '64,232,255', shade: '#0b0730', trim: '#ff4fc3', glow: '#ff3fb8', lamp: '#58d8ff', around: 'grid', sky: '#1a1046', dark: [0.90, 0.72, 1.62], face: 'panel', tube: '#ff6fd0', air: 'sparks' },
+  boiler: { floor: '#6d5a78', wall: '#ff8a3d', side: '#d4552a', ink: '#4a3a34', mark: '255,186,60', shade: '#250f0a', trim: '#ffb03a', glow: '#ff7a1c', lamp: '#ffd08a', around: 'lava', sky: '#3a1512', dark: [1.02, 0.80, 1.24], face: 'plate', tube: '#ffb347', air: 'embers' },
+  orbit: { floor: '#aebcf2', wall: '#f3f5ff', side: '#c4ccec', ink: '#6d79b4', mark: '92,110,190', shade: '#1a1f52', trim: '#38c8ff', glow: '#3fd2ff', lamp: '#e6f4ff', around: 'space', sky: '#0b0c2c', dark: [0.74, 0.86, 1.54], face: 'panel', tube: '#5fe0ff', air: 'stars' },
 };
 
 /** Each pair of pads has its own colour and its own symbol. */

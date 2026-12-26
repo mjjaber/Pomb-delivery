@@ -71,7 +71,24 @@ export function parseLevel(src) {
     }
     L.pairs++;
   }
+  L.gifts = giftSpots(L);
   return L;
+}
+
+/** Where power-ups may turn up: open floor with nothing on it, well apart, and as fair to one half of the arena as to the other. */
+function giftSpots(L) {
+  const plain = (x, y) => { const i = y * L.w + x; return x > 0 && y > 0 && x < L.w && y < L.h && L.cell[i] === FLOOR && !L.belt[i] && L.door[i] < 0 && L.crate[i] < 0 && L.trap[i] < 0 && L.pad[i] < 0; };
+  const open = (x, y) => { let n = 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) n += plain(x + a, y + b); return n; };
+  const all = [];
+  for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (plain(x, y) && open(x, y) > 5) all.push([x, y, open(x, y) - Math.hypot(x + 0.5 - L.w / 2, y + 0.5 - L.h / 2) * 0.1]);
+  all.sort((a, b) => b[2] - a[2]);
+  const out = [], far = (x, y) => out.every(o => Math.hypot(o.x - x, o.y - y) > 4);
+  for (const [cx, cy] of all) {
+    const x = cx + 0.5, y = cy + 0.5, x2 = L.w - x, y2 = L.h - y;
+    if (out.length > 8 || !far(x, y) || !plain(L.w - 1 - cx, L.h - 1 - cy)) continue;
+    if (x === x2 && y === y2) out.push({ x, y }); else if (Math.hypot(x - x2, y - y2) > 4) out.push({ x, y }, { x: x2, y: y2 });
+  }
+  return out;
 }
 
 /** The parts of a level that change during play. `ver` goes up on every change so caches know. */

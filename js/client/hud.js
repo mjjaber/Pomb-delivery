@@ -14,9 +14,7 @@ const BOMB = '<svg class="bomb" viewBox="0 0 24 24" aria-hidden="true"><path cla
 const CROSS = '<svg class="cross" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5 20 20M20 4 4.5 19.5"/><path d="M4 4.5 20 20M20 4 4.5 19.5"/></svg>';
 const STAMP = '<svg viewBox="0 0 34 40" aria-hidden="true"><path class="edge" d="M2 2h30v36H2z"/><path class="holes" d="M2 2h30v36H2z"/><path class="pic" d="M8 8h18v24H8z"/></svg>';
 const HEAD = `<i class="disc"><img alt="" hidden></i>${CROSS}${BOMB}<i class="lives">${STAMP}${STAMP}</i>`;
-// The font's own stencilled 4 falls to pieces at a glance, so the clock brings its own.
-const FOUR = '<svg class="four" viewBox="0 0 53 81" aria-hidden="true"><path d="M15 0h9v18.5L13.5 50H24v15H0V50z"/><path d="M28 0h16v50h9v15h-9v16H28z"/></svg>';
-const DIGIT = `<b><span></span>${FOUR}</b>`;
+const DIGIT = `<b><span></span></b>`;
 const turnTo = (way, label, d) => `<button type="button" tabindex="-1" data-do="${way}" aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
 
 const MARKUP = `
@@ -223,6 +221,14 @@ export class Hud {
         if (me >= 0 && e.slot === me) { this.news(v, `Stuck on ${this.name(e.owner)}'s tape`, 2); this.app.buzz(60); } // the thumb pushes and nothing happens
         else if (e.owner === me && e.slot >= 0) this.news(v, `${this.name(e.slot)} is stuck on your tape`, 2);
         break;
+      case EV.POWER:
+        if (e.slot === me) { this.news(v, ['Speed boost! Run!', 'Shield up! It stops one bomb', e.hit.length ? `Froze ${e.hit.length === 1 ? this.name(e.hit[0]) : e.hit.length}` : 'Nobody close enough to freeze'][e.kind], 2); this.app.buzz([15, 30, 15]); this.done.power = true; }
+        else if (me >= 0 && e.hit.indexOf(me) >= 0) { this.news(v, `${this.name(e.slot)} froze you`, 2); this.app.buzz(80); }
+        break;
+      case EV.BLOCK:
+        if (e.slot === me) { this.say(v, 'done', 'Blocked!', `${this.name(e.by)} keeps the bomb`, 0.9); this.app.buzz([20, 40, 20]); }
+        else if (e.by === me) { this.news(v, `${this.name(e.slot)} had a shield`, 3); this.app.buzz(60); }
+        break;
       case EV.DUD: this.news(v, 'That one was a dud', 1); break;
       case EV.SMASH: if (e.slot === me) this.done.dash = true; break;
       case EV.LOCK: if (e.slot === me) this.done.lock = true; break;
@@ -345,7 +351,7 @@ export class Hud {
     if (s === 10) this.news(v, 'Last ten seconds', 2);
   }
 
-  digit(el, n, none) { el.firstChild.textContent = n; el.classList.toggle('is4', n === 4); el.classList.toggle('none', none); }
+  digit(el, n, none) { el.firstChild.textContent = n; el.classList.toggle('none', none); }
 
   /** 3, 2, 1 before a match and after a pause. */
   counting(v) {

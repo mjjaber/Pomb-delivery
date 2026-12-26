@@ -9,8 +9,9 @@ export const SHADOW = [0.34, 0.3];
 
 /** Heights every layer agrees on, in tiles. */
 export const WALL_H = 1.1, BOX_H = 0.8, DOOR_H = 1.0;
-export const HEAD_H = 1.12; // top of a courier's hat
-export const HOLD_H = 1.5; // centre of a bomb held overhead
+export const GROW = 1.3; // couriers are drawn this much bigger than models.js makes them
+export const HEAD_H = 1.12 * GROW; // top of a courier's hat
+export const HELD = 1.5, HOLD_H = HELD * GROW; // centre of a bomb held overhead: in the courier's own measure, and in tiles
 export const BOMB_R = 0.34;
 
 /** GLSL every fragment shader may start with: the light, and the fog of what you cannot see. */
