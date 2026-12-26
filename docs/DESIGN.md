@@ -20,6 +20,9 @@ Made for phones held upright or sideways, equally at home on a PC. Solo against 
 | Teleporters | Pairs. A used pair is closed for 3 s, but a carrier can follow after 0.6 s. |
 | Tape | Bare strips are harmless. ARM one and the next courier who walks on it (not you) sticks for 1.4 s. |
 | Decoys | A cardboard you runs off, with a fake bomb if you carry the real one. A carrier who grabs one is held 0.7 s. Every 9 s. |
+| Power-ups | One lies in the open from 4 s on, at most two at a time, about every 5.5 s. Speed boost: 4 s, a third faster, dash ready at once. Shield: 8 s, stops one bomb, and whoever brought it is held a moment. Freeze: everybody in sight within 5 tiles stands still for 1.2 s. |
+| Faces | Four of them, above the courier for everybody to see, one per 0.9 s. |
+| Dash trails | Dust from the start; stars, bubbles, petals, fire and rainbow for matches played or won on this device. Looks only. |
 | Walls | You only see what is in sight. The carrier gets a scanner sweep every 2 s. Stand still out of sight and it misses you, for up to 7 s (3 s in a duel). |
 | Conveyors | Carry you along at 2 tiles/s. |
 | Knocked out | Watch anyone, and every 6 s slam a door, arm a strip or put boxes back with a tap. When only bots are left the match runs five times faster. |
@@ -32,7 +35,7 @@ the rest belongs to the place: ground, walls, what lies around it, light, and wh
 
 | Arena | Couriers | Look |
 | --- | --- | --- |
-| Mail room | 2 to 5 | An open cardboard box on a blue packing table |
+| Mail room | 2 to 5 | Warm floor, blue walls and envelopes, on violet |
 | Garden maze | 2 to 6 | Flowering hedges on a mown lawn, petals in the wind |
 | Cold storage | 2 to 7 | Ice and snow, frosted walls, snowfall |
 | Night shift | 3 to 9 | Dark glass, neon signs and glowing wall tops |
@@ -45,12 +48,11 @@ the rest belongs to the place: ground, walls, what lies around it, light, and wh
   bombs that beat, blasts, dashes in their courier's colour, open pads. Glow is for things that really burn or shine.
 * **Things that matter.** Doors are blue roller shutters. Pads are printed rings that glow; closed ones have a lid. Traps
   are tape: bare = clear, armed by others = hazard chevrons in the owner's colour, mine = solid with a tick.
-* **Menus** stay paper labels and cardboard, with thick inked buttons.
+* **Menus** are white rounded cards on violet with fat glossy buttons: yellow is the main one, blue invites, red is only ever the bomb.
 * **Couriers.** Glossy vinyl toys: big head, stubby body, round hands and feet, a satchel, one of ten hats, one of ten
   colours. They lean into turns, squash on stops, throw both arms up when they carry. Ink outline so they pop.
 * **Bomb.** Round, black, glossy, a shipping label on its belly, a fuse that spits sparks. Swells with each tick.
-* **Lettering.** Big Shoulders Stencil 900 for titles, the clock and stamps (never under 24 px); Barlow Semi Condensed
-  600/700 for everything else (never under 13 px).
+* **Lettering.** Lilita One for titles, the clock and the main button; Fredoka (one weight) for everything else.
 * **Words.** Dry courier humour, short: "You've got mail", "Signed for by Bo", "Returned to sender", "Employee of the
   minute". But what a newcomer has to understand is said plainly: "Bo has the bomb", "Run into someone". Sentence case. The touching game never tells anyone to "touch": it says run into, hand over.
 * **Never** emoji, slogans, tracked capitals, monospace labels, blur, drop-shadow haze.

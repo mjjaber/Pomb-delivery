@@ -16,7 +16,8 @@ import { Arena } from './arena.js';
 import { Movers } from './movers.js';
 import { Fx } from './fx.js';
 import { Labels } from './labels.js';
-import { EV, COUNT, PLAY } from '../../shared/const.js';
+import { Post } from './post.js';
+import { EV, COUNT, PLAY, COLORS } from '../../shared/const.js';
 
 const FOV = 30 * Math.PI / 180; // vertical
 const TILT = 58 * Math.PI / 180; // how far above the horizon the camera sits
@@ -43,9 +44,9 @@ export class Gfx {
     this.stats = { fps: 60, ms: 0, scale: 1, tier: this.tier, calls: 0 };
     this.frame = {
       view: null, now: 0, dt: 0, vp: new Float32Array(16), eye: new Float32Array(3), right: new Float32Array([1, 0, 0]), up: new Float32Array([0, COS, -SIN]),
-      px: 32, w: 1, h: 1, scale: 1, fog: null, flash: 0, calm, low: false, L: null,
+      px: 32, w: 1, h: 1, scale: 1, fog: null, flash: 0, calm, low: false, L: null, lamps: new Float32Array(16), shine: new Float32Array(12),
     };
-    this.times = []; this.probe = null;
+    this.probe = null; this.blasts = Array.from({ length: 3 }, () => ({ x: 0, y: 0, at: -9 })); this.blown = 0;
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; this.ready = false; });
     canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.build(); });
     this.build();
@@ -56,7 +57,7 @@ export class Gfx {
     const { gl } = this;
     gl.clearColor(0.13, 0.22, 0.34, 1);
     gl.frontFace(gl.CCW); gl.cullFace(gl.BACK); gl.depthFunc(gl.LEQUAL);
-    this.sky = [0.13, 0.22, 0.34]; this.frame.L = null; this.layers = []; this.warm = 0; this.ready = false;
+    this.near = 1; this.sky = [0.13, 0.22, 0.34]; this.frame.L = null; this.layers = []; this.warm = 0; this.ready = false;
     // One part per frame: shaders take a phone a moment, and a tap on Play should not have to wait for all of them.
     this.parts = [
       () => { this.fog = new Fog(gl); },
@@ -64,6 +65,7 @@ export class Gfx {
       () => { this.layers.push(this.movers = new Movers(gl)); },
       () => { this.layers.push(this.fx = new Fx(gl)); },
       () => { this.layers.push(this.labels = new Labels(gl)); },
+      () => { this.post = new Post(gl); },
     ];
   }
 
@@ -94,14 +96,16 @@ export class Gfx {
     if (this.canvas.width !== cw || this.canvas.height !== ch) { this.canvas.width = cw; this.canvas.height = ch; }
   }
 
-  /** A courier is about 34 to 40 CSS pixels per tile on a phone, and the short side never shows more than 14 tiles. */
+  /** A tile is about 42 CSS pixels on a phone, and the short side never shows more than 12 tiles. */
   camera(view) {
     const f = this.frame, short = Math.min(this.w, this.h), tall = this.h > this.w;
-    const tiles = Math.min(this.touch || short < 600 ? 10.5 : 14, Math.max(8, short / 34));
+    const tiles = Math.min(this.touch || short < 600 ? 9.2 : 12, Math.max(7.6, short / 39));
     const a = this.w / this.h, tan = Math.tan(FOV / 2);
     // Half the height of the picture at the focus, measured square to the view.
-    const half = tall ? tiles / 2 / a : (tiles * SIN) / 2;
-    const d = half / tan;
+    const wideHalf = tall ? tiles / 2 / a : (tiles * SIN) / 2;
+    const win = view.mode === 'play' && view.winner >= 0; // the last one standing gets a close-up
+    this.near += ((win ? 0.66 : 1) - this.near) * (view.winner < 0 ? 1 : 1 - Math.exp(-view.dt * 2.6));
+    const half = wideHalf * this.near, d = half / tan;
     // Upright phones: thumbs cover the bottom, so your courier sits a little above the middle. Behind the title the chase
     // goes where the label and the buttons leave room for it: below the label, or to the right of it.
     const title = view.mode === 'attract', wide = !tall && this.w >= 900, ease = this.warm ? 1 - Math.exp(-view.dt * 5) : 1;
@@ -164,7 +168,8 @@ export class Gfx {
     f.view = view; f.now = view.now; f.dt = view.dt; f.flash = this.calm ? 0 : this.flash; f.calm = this.calm; f.low = this.tier === 'low';
     const me = view.chars.find(isMe) || null;
     this.fog.draw(view, me ? me.x : view.cam.x, me ? me.y : view.cam.y);
-    f.fog = this.fog.tex;
+    f.fog = this.fog.tex; this.light(view);
+    const post = this.tier === 'high' && this.post.begin(this.canvas.width, this.canvas.height);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.depthMask(true);
     gl.clearColor(...this.sky, 1);
@@ -174,8 +179,25 @@ export class Gfx {
     this.movers.draw(f);
     this.fx.draw(f);
     this.labels.draw(f);
+    if (post) this.post.end(this.calm ? 0.6 : 1);
     this.pace(view);
     if (!this.ready && ++this.warm > 2 && this.arena.done !== false) { this.ready = true; this.onready?.(); }
+  }
+
+  /** The four lights that matter most right now: blasts, then bombs in sight, then dashes, then a soft one that is always mine. */
+  light(v) {
+    const { lamps, shine } = this.frame, calm = this.calm ? 0.45 : 1; let n = 0;
+    const lamp = (x, y, reach, k, r, g, b) => { if (n > 3) return; lamps[n * 4] = x; lamps[n * 4 + 1] = y; lamps[n * 4 + 2] = 1 / reach; shine[n * 3] = r * k; shine[n * 3 + 1] = g * k; shine[n * 3 + 2] = b * k; n++; };
+    lamps.fill(0); shine.fill(0);
+    for (const e of v.events) if (e.type === EV.BOOM) { const b = this.blasts[this.blown++ % 3]; b.x = e.x; b.y = e.y; b.at = v.now; }
+    for (const b of this.blasts) { const t = (v.now - b.at) / 0.8; if (t >= 0 && t < 1) lamp(b.x, b.y, 8.5, 2.6 * calm * (1 - t) * (1 - t), 1, 0.62, 0.25); }
+    for (const b of v.bombs) for (const c of v.chars) if (b.on && !c.decoy && c.slot === b.show && c.vis > 0.05) {
+      const beat = Math.exp(-Math.max(0, v.now - b.last) * 6) * calm;
+      lamp(c.x, c.y, 3.6 + b.heat, (0.25 + 0.3 * b.heat + 0.75 * beat) * c.vis, 1, 0.62 - 0.4 * b.heat, 0.25 - 0.15 * b.heat);
+    }
+    for (const g of v.gifts) if (Math.abs(g.x - v.cam.x) + Math.abs(g.y - v.cam.y) < 11) lamp(g.x, g.y, 2.6, 0.6, ...COIN[g.kind]);
+    for (const c of v.chars) if (c.dash && c.vis > 0.3 && c.here) { const [r, g, b] = PAINT[c.color]; lamp(c.x, c.y, 2.8, 0.7 * calm, r, g, b); }
+    for (const c of v.chars) if (isMe(c) && c.here) lamp(c.x, c.y, 4.6, 0.2, 1, 0.97, 0.88);
   }
 
   /** Things the whole picture feels: a blast shakes it, harder when close. */
@@ -224,6 +246,8 @@ export class Gfx {
   portrait(color, hat, size = 96) { try { return this.lost || this.parts.length ? '' : this.movers.portrait(color, hat, size); } catch { return ''; } }
 }
 
+const COIN = [[1, 0.75, 0.2], [0.3, 0.6, 1], [0.4, 0.95, 1]];
+const PAINT = COLORS.map(c => hex(c.hex));
 const isMe = (c) => c.mine && !c.decoy;
 /** v kept between lo and hi, slowing down softly on the way there. In the middle when there is no room between them. */
 function keep(v, lo, hi) {

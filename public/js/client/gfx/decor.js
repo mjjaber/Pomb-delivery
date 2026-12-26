@@ -22,25 +22,20 @@ const slabs = (c, win, w, h, dark, light, wide) => {
 
 /** The ground, over its plain colour. */
 export const GROUND = {
-  dock(c, win) { // poured concrete
-    each(win, (x, y) => {
-      box(c, `rgba(${dice(x >> 1, y >> 1) < 0.5 ? '255,255,255' : '40,70,90'},${0.03 + dice(x >> 1, y >> 1, 1) * 0.05})`, x, y, 1, 1);
-      for (let k = 0; k < 5; k++) box(c, k % 2 ? 'rgba(255,255,255,.22)' : 'rgba(30,55,75,.16)', x + dice(x, y, k + 2), y + dice(x, y, k + 9), 0.045, 0.03);
-    });
-    slabs(c, win, 4, 2, 'rgba(38,62,80,.30)', 'rgba(255,255,255,.28)', 0.045);
+  mailroom(c, win) { // big soft squares, two tiles wide
+    each(win, (x, y) => { if (((x >> 1) + (y >> 1)) & 1) box(c, 'rgba(255,255,255,.26)', x, y, 1, 1); });
+  },
+  dock(c, win) { // smooth concrete in large slabs
+    slabs(c, win, 4, 4, 'rgba(38,82,110,.20)', 'rgba(255,255,255,.55)', 0.05);
   },
   depot(c, win) { // polished tiles, light and dark
-    each(win, (x, y) => {
-      if ((x + y) & 1) box(c, 'rgba(255,255,255,.13)', x, y, 1, 1);
-      c.fillStyle = 'rgba(255,255,255,.10)'; c.beginPath(); c.moveTo(x + 0.12, y + 0.5); c.lineTo(x + 0.5, y + 0.12); c.lineTo(x + 0.66, y + 0.12); c.lineTo(x + 0.12, y + 0.66); c.fill();
-      box(c, 'rgba(8,66,62,.18)', x, y, 1, 0.03); box(c, 'rgba(8,66,62,.18)', x, y, 0.03, 1);
-    });
+    each(win, (x, y) => { if (((x >> 1) + (y >> 1)) & 1) box(c, 'rgba(255,255,255,.17)', x, y, 1, 1); });
   },
   garden(c, win) { // mown lawn, with daisies and stepping stones
     each(win, (x, y) => { if ((y >> 1) & 1) box(c, 'rgba(255,255,190,.16)', x, y, 1, 1); });
     c.lineCap = 'round';
     each(win, (x, y) => {
-      for (let k = 0; k < 7; k++) {
+      for (let k = 0; k < 2; k++) {
         const u = x + dice(x, y, k), v = y + dice(x, y, k + 20), h = 0.09 + dice(x, y, k + 40) * 0.1;
         line(c, k % 3 ? 'rgba(44,120,40,.32)' : 'rgba(240,255,170,.55)', 0.028, u - 0.04, v - h, u, v, u + 0.05, v - h * 0.8);
       }
@@ -71,12 +66,7 @@ export const GROUND = {
     }
   },
   boiler(c, win) { // chequer plate, bolted down
-    each(win, (x, y) => {
-      if (dice(x >> 1, y >> 1) < 0.5) box(c, 'rgba(255,220,190,.07)', x, y, 1, 1);
-      c.strokeStyle = 'rgba(255,226,196,.26)'; c.lineWidth = 0.05; c.lineCap = 'round';
-      for (let k = 0; k < 4; k++) { const u = x + 0.25 + (k & 1) * 0.5, v = y + 0.25 + (k >> 1) * 0.5, s = (k === 0 || k === 3) ? 1 : -1; c.beginPath(); c.moveTo(u - 0.1, v - 0.1 * s); c.lineTo(u + 0.1, v + 0.1 * s); c.stroke(); }
-    });
-    slabs(c, win, 2, 2, 'rgba(25,10,6,.55)', 'rgba(255,214,180,.20)', 0.05);
+    slabs(c, win, 2, 2, 'rgba(24,8,36,.38)', 'rgba(255,220,240,.18)', 0.05);
     each(win, (x, y) => { if (!((x | (y << 1)) & 1) && !(y & 1)) for (const [u, v] of [[0.17, 0.17], [1.83, 1.83], [0.17, 1.83], [1.83, 0.17]]) dot(c, 'rgba(30,14,8,.5)', x + u + ((y >> 1) & 1), y + v, 0.05); }, 2);
   },
   orbit(c, win) { // six-sided floor panels
@@ -93,6 +83,7 @@ export const GROUND = {
 
 /** Texture over the tops of the walls. */
 export const ROOF = {
+  mailroom() {},
   dock(c, win) { each(win, (x, y) => { for (let k = 0; k < 4; k++) { box(c, 'rgba(0,0,0,.13)', x + k / 4 + 0.13, y, 0.1, 1); box(c, 'rgba(255,255,255,.18)', x + k / 4 + 0.03, y, 0.04, 1); } }); },
   depot(c, win) { each(win, (x, y) => { box(c, 'rgba(150,100,40,.16)', x, y, 0.03, 1); box(c, 'rgba(150,100,40,.16)', x, y, 1, 0.03); }); },
   garden(c, win) {
@@ -118,10 +109,13 @@ const SIGNS = [
 
 /** What stands on a solid block of wall w by h, drawn round its middle. */
 export const BLOCK = {
+  mailroom(c, w, h) { // an envelope with a round seal
+    const k = Math.min(w, h) >= 3 ? 1.5 : 1; c.scale(k, k);
+    c.fillStyle = 'rgba(0,0,0,.18)'; plate(c, -0.6, -0.36, 1.28, 0.88, 0.12); c.fill(); c.fillStyle = '#fff'; plate(c, -0.64, -0.44, 1.28, 0.88, 0.12); c.fill();
+    c.lineJoin = c.lineCap = 'round'; line(c, '#b9c6ea', 0.07, -0.54, -0.32, 0, 0.08, 0.54, -0.32); dot(c, '#ffb62e', 0, 0.06, 0.15);
+  },
   dock(c, w, h) {
     for (const x of [-1, 1]) for (const y of [-1, 1]) box(c, 'rgba(12,30,44,.55)', x * (w / 2 - 0.42) - 0.12, y * (h / 2 - 0.42) - 0.12, 0.24, 0.24);
-    c.fillStyle = 'rgba(255,255,255,.92)'; plate(c, -0.62, -0.42, 1.24, 0.84, 0.08); c.fill();
-    c.fillStyle = '#1d3344'; c.beginPath(); c.moveTo(-0.32, 0.02); c.lineTo(0, -0.28); c.lineTo(0.32, 0.02); c.lineTo(0.13, 0.02); c.lineTo(0.13, 0.28); c.lineTo(-0.13, 0.28); c.lineTo(-0.13, 0.02); c.fill();
   },
   depot(c, w, h) {
     c.save(); c.translate(0, -h / 2 + 0.5); stripes(c, w - 0.8, 0.26); c.restore(); c.save(); c.translate(0, h / 2 - 0.5); stripes(c, w - 0.8, 0.26); c.restore();
@@ -161,6 +155,7 @@ export const BLOCK = {
 
 /** Small things on walls one tile wide, drawn round the middle of a tile with the wall running left to right. */
 export const DETAIL = {
+  mailroom(c) { c.fillStyle = 'rgba(255,255,255,.9)'; plate(c, -0.3, -0.12, 0.6, 0.24, 0.1); c.fill(); },
   dock(c) { c.fillStyle = 'rgba(255,255,255,.85)'; plate(c, -0.3, -0.15, 0.6, 0.3, 0.05); c.fill(); box(c, '#1d3344', -0.2, -0.05, 0.4, 0.1); },
   depot(c) { stripes(c, 0.9, 0.24); },
   garden(c, rnd) { flower(c, (rnd() - 0.5) * 0.4, (rnd() - 0.5) * 0.2, 0.13, rnd() < 0.5 ? '#ff6fa8' : '#fff', '#ffd23f'); },
@@ -181,7 +176,11 @@ export const FACE = {
 
 /** What an arena stands on: a square of `size` tiles that repeats. drift: tiles per second it moves by; deep: how far below it seems to lie. */
 export const AROUND = {
-  water: { drift: [0.16, 0.1], paint(c, size, rnd, put, sky) {
+  tiles: { drift: [0.12, 0.12], paint(c, size, rnd, put, sky) { // broad stripes that wander by
+    box(c, sky, 0, 0, size, size); c.fillStyle = 'rgba(255,255,255,.10)';
+    for (let k = -size; k < size * 2; k += 4) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k + 2, 0); c.lineTo(k + 2 - size, size); c.lineTo(k - size, size); c.fill(); }
+  } },
+  water: { drift: [0.16, 0.1], wave: 0.006, paint(c, size, rnd, put, sky) {
     box(c, sky, 0, 0, size, size); c.lineCap = 'round';
     for (let i = 0; i < 34; i++) { const r = 0.6 + rnd() * 1.6, a = 0.05 + rnd() * 0.08, up = rnd() < 0.6; put(rnd() * size, rnd() * size, 3, () => { c.fillStyle = up ? `rgba(150,240,250,${a})` : `rgba(4,50,100,${a * 1.4})`; c.beginPath(); c.ellipse(0, 0, r * 1.4, r * 0.7, 0.2, 0, TAU); c.fill(); }); }
     for (let i = 0; i < 74; i++) { const l = 0.25 + rnd() * 0.6, a = 0.25 + rnd() * 0.5, w = 0.04 + rnd() * 0.05; put(rnd() * size, rnd() * size, 2, () => { c.strokeStyle = `rgba(214,250,255,${a})`; c.lineWidth = w; c.beginPath(); c.moveTo(-l, 0); c.quadraticCurveTo(-l / 2, -l * 0.45, 0, 0); c.quadraticCurveTo(l / 2, -l * 0.45, l, 0); c.stroke(); }); }
@@ -203,7 +202,7 @@ export const AROUND = {
     for (let i = 0; i < 16; i++) { const r = 1 + rnd() * 2, k = rnd() < 0.5; put(rnd() * size, rnd() * size, 3, () => { const g = c.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, k ? 'rgba(255,60,190,.20)' : 'rgba(50,130,255,.20)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(-r, -r, 2 * r, 2 * r); }); }
     for (const [w, a] of [[0.22, 0.10], [0.11, 0.18], [0.04, 0.85]]) for (let k = 0; k < size; k += 2) for (const o of k ? [0] : [0, size]) { box(c, `rgba(255,79,195,${a})`, 0, k + o - w / 2, size, w); box(c, `rgba(80,140,255,${a})`, k + o - w / 2, 0, w, size); }
   } },
-  lava: { drift: [0.07, 0.05], paint(c, size, rnd, put, sky) {
+  lava: { drift: [0.07, 0.05], wave: 0.004, paint(c, size, rnd, put, sky) {
     box(c, '#ff8a1f', 0, 0, size, size);
     for (let i = 0; i < 30; i++) { const r = 0.5 + rnd() * 1; put(rnd() * size, rnd() * size, 2, () => dot(c, 'rgba(255,226,110,.30)', 0, 0, r)); }
     const n = 7, at = (i, j, k) => (dice((i + n) % n, (j + n) % n, k) - 0.5) * 0.62; // slabs of crust with fire between them

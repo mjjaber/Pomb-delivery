@@ -215,7 +215,7 @@ class Past {
 
 const ROAM = 0, HIDE = 1, EVADE = 2, HUNT = 3;
 // Questions a bot asks itself, see inclined(): one for every door, strip of tape and armed strip, and three about itself.
-const DOOR = 0, TAPE = 10, ARMED = 30, THROW = 50, TRICK = 51, TURN = 52, ASKS = 53;
+const DOOR = 0, TAPE = 10, ARMED = 30, THROW = 50, TRICK = 51, TURN = 52, PRIZE = 53, ASKS = 54;
 const TOP = 6, topCell = new Int16Array(TOP), topScore = new Float32Array(TOP); // the few places worth a closer look
 const trail = new Int16Array(1024);
 
@@ -441,6 +441,7 @@ export class Brain {
       if (c > 100) continue;
       const x = i % L.w, y = (i - x) / L.w, lead = risk[i] - c * 1.4; // how far off the bomb still is when I get there
       let s = Math.min(risk[i], cap) - c * 0.35 + ((x + 0.5 - m.x) * lx + (y + 0.5 - m.y) * ly) * 0.8;
+      for (const g of M.gifts) if (Math.abs(L.gifts[g.spot].x - x - 0.5) + Math.abs(L.gifts[g.spot].y - y - 0.5) < 0.1 && los(L, dyn, m.x, m.y, x + 0.5, y + 0.5)) s += 45 * k.wise; // a shield or a head start
       if (lead < 12) s -= 50 + (12 - lead) * 3;
       if (c < 15) s -= 14; // keep moving
       if (this.goal >= 0 && Math.abs(x - gx) + Math.abs(y - gy) < 3) s += i === this.goal ? 24 : 14; // no dithering
@@ -551,6 +552,11 @@ export class Brain {
       if (L.belt[i]) s -= hide ? 80 : 6;
       if (s > best) { best = s; goal = i; }
     }
+    // Something shiny in sight, and no bomb on the way there: worth a detour.
+    if (!hide) for (const g of M.gifts) {
+      const q = L.gifts[g.spot], i = cellOf(L, q.x, q.y);
+      if (dist[i] < 80 && !(foe && risk[i] < wary) && Math.hypot(q.x - m.x, q.y - m.y) < SIGHT && los(L, dyn, m.x, m.y, q.x, q.y) && this.inclined(PRIZE, 0.35 + k.toys * 0.7, 4)) goal = i;
+    }
     this.leave(hide ? HIDE : ROAM);
     if (goal < 0) return;
     this.goal = goal;
@@ -573,10 +579,12 @@ export class Brain {
       if (i === b.giver && M.t < b.passT + C.NO_RETURN - 0.2) continue;
       if (M.easy && M.t < 9 && i < N && !M.players[i].brain) continue; // somebody's first match: let them find their feet
       this.predict(o, k.lead * (Math.min(age, 0.7) + Math.min(0.5, Math.hypot(o.x - m.x, o.y - m.y) / 12)));
+      const safe = o.now && i < N && M.players[i].shieldTo > M.t; // that bubble is hard to miss
       const at = nav.ground(this.px, this.py);
       if (at < 0) continue;
       let c = dist[at] < FAR ? dist[at] : 700 + Math.hypot(this.px - m.x, this.py - m.y) * 10;
       c -= (o.stuck ? 15 : 0) + (i === b.giver ? 15 * h.grudge : 0);
+      if (safe) c += 80;
       if (foe && Math.hypot(foe.x - o.x, foe.y - o.y) < 2.5) c += 25; // somebody else's bomb is about to go off there
       // Whoever is on the run is not let off for one who happens to cross the way, unless it goes on and on.
       if (i === this.prey && age < 1.2) c += c > 35 && M.t - this.preyT > 4 ? 20 : -35; else c += age * 10 + (o.now ? 0 : 14);

@@ -44,6 +44,7 @@ objects inside it across frames (copy numbers).** Distances are tiles, x right, 
 | `spectating` `focus` `cam` | camera follows somebody else; that slot; where it looks |
 | `fog` | false when everything is in sight (watching, title, countdown, results) |
 | `lost` | online: seconds since the last word from the referee once that is over 0.7 s, else 0. The clock stands still meanwhile |
+| `gifts[]` | `{ spot, kind, x, y, born }`, power-ups lying in the arena; chars also carry `trail`, `turbo`, `shield` (seconds left) and `frozen` |
 | `chars[]` | `{ key, slot, name, color, hat, bot, decoy, twin, mine, x, y, ang, vx, vy, speed, walk, alive, here, lives, back, dash, stun, holder, due, vis, place, born, auto }`. `due`: a bomb is falling on them, so they cannot be handed another one. **Draw it when `(decoy or here) and vis > 0`.** `vis` 0..1 fades with line of sight. `speed` 1 = running. `walk` = tiles walked (leg swing). `color`, `hat` index `C.COLORS`, `C.HATS`. Decoys are extra entries with `decoy: true`, `slot` of their thrower, `holder` = carries a fake bomb, `left` = seconds to live; `mine` = I threw it, `twin` = the entry of `bombs[]` its fake bomb copies (else null) |
 | `bombs[]` | `{ id, slot, show, on, step, heat, fizz, drop, giver, passT, x, y, last, next, ticks }`. `on` false: falling, lands on `slot` in `drop` seconds. **Draw it on `show`** (may run ahead of `slot` for a blink while a hand-over is confirmed; it can spring back). `step` 0..7, `heat` 0..1 eased. Ticks: `last` and `next` are times on the `now` clock, `ticks` counts them. `fizz`: the silent beat before the blast. `giver` slot or -1, `passT` match time of the last hand-over |
 | `doors[]` | `{ id, shut, k, left, cd }`: `k` 0..1 eased (1 shut), `left` seconds it stays locked, `cd` seconds until it can be locked again. Shape: `level.doors[id]` = `{ x0, y0, x1, y1, x, y, across }` |
@@ -63,7 +64,7 @@ objects inside it across frames (copy numbers).** Distances are tiles, x right, 
 `OUT {slot,by,place,blast}` (`blast`: a bystander) · `HURT {slot,by,lives,blast}` lost a stamp · `BACK {slot,x,y}` ·
 `DASH {slot,x,y,ang}` · `SMASH {crate,slot,x,y}` (slot -1: by a blast) · `BASH {door,slot}` burst open ·
 `TP {slot,pad,x,y,x2,y2}` · `ARM {trap,slot}` · `SNARE {trap,slot,owner}` (slot -1: a decoy) · `LOCK {door,slot}` ·
-`UNLOCK {door}` · `DECOY {slot,x,y}` · `POP {slot,by,x,y}` a decoy ended (by -1: time, -2: a blast, else who grabbed it) ·
+`UNLOCK {door}` · `POWER {slot,kind,x,y,hit[]}` a power-up taken · `BLOCK {slot,by}` a shield stopped a bomb · `EMOTE {slot,n}` · `DECOY {slot,x,y}` · `POP {slot,by,x,y}` a decoy ended (by -1: time, -2: a blast, else who grabbed it) ·
 `RESTOCK {crate}` · `DUD {slot}` a bomb fizzled out · `WIN {slot}`
 
 My own actions show up the instant I do them, exactly once. Events can happen out of sight: check that somebody could

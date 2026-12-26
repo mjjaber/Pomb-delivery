@@ -38,45 +38,53 @@ const DIGITS = [...'0123456789'].map(d => PIC['digit' + d]), SYMBOLS = [0, 1, 2]
 /** What you cannot see is darker, cooler and greyer. uMood: flash, and how well lit the table around the box is. */
 const FINISH = `
 uniform sampler2D uTex, uFog; uniform vec2 uMood; uniform vec3 uDark;
+uniform vec4 uLamps[4]; uniform vec3 uShine[4]; // x, y, one over its reach, unused; colour times strength
+/** Real light from bombs, blasts and dashes, on floors, walls and boxes alike. */
+vec3 lamplight(vec3 at, float lit) {
+  vec3 sum = vec3(1.0);
+  for (int i = 0; i < 4; i++) { vec3 d = (at - vec3(uLamps[i].x, 1.0, uLamps[i].y)) * uLamps[i].z; float a = max(0.0, 1.0 - dot(d, d)); sum += uShine[i] * (a * a * lit); }
+  return sum;
+}
 float seen(vec2 at) { return smoothstep(0.25, 0.75, texture(uFog, at).r); }
 vec3 finish(vec3 c, float lit, float a) {
-  vec3 dark = mix(c, dot(c, vec3(0.30, 0.59, 0.11)) * uDark, 0.5) * 0.47;
+  vec3 dark = mix(c, dot(c, vec3(0.30, 0.59, 0.11)) * uDark, 0.28) * uDark * 0.58;
   return mix(mix(dark, c, lit), vec3(a), uMood.x);
 }`;
 
 const STILL = [`
   in vec3 aPos; in vec2 aUv, aFog; in vec4 aCol;
   uniform mat4 uVP; uniform vec2 uDrift;
-  out vec2 vUv, vFog; out vec4 vCol;
-  void main() { vUv = aUv + uDrift; vFog = aFog; vCol = aCol; gl_Position = uVP * vec4(aPos, 1.0); }`,
+  out vec2 vUv, vFog; out vec4 vCol; out vec3 vAt;
+  void main() { vAt = aPos; vUv = aUv + uDrift; vFog = aFog; vCol = aCol; gl_Position = uVP * vec4(aPos, 1.0); }`,
 `${FINISH}
-  in vec2 vUv, vFog; in vec4 vCol; // alpha 1: outside the box, where nobody in it can look
+  in vec2 vUv, vFog; in vec4 vCol; in vec3 vAt; uniform vec2 uWave; // alpha 1: outside the box, where nobody in it can look
   uniform vec3 uPlain; out vec4 o;
   void main() {
-    vec4 t = texture(uTex, vUv, -0.5);
-    o = vec4(finish((t.rgb + uPlain * (1.0 - t.a)) * vCol.rgb, mix(seen(vFog), uMood.y, vCol.a), 1.0), 1.0);
+    vec4 t = texture(uTex, vUv + uWave.x * vec2(sin(vUv.y * 44.0 + uWave.y), cos(vUv.x * 37.7 + uWave.y)), -0.5);
+    float lit = seen(vFog);
+    o = vec4(finish((t.rgb + uPlain * (1.0 - t.a)) * vCol.rgb * lamplight(vAt, max(lit, vCol.a)), mix(lit, uMood.y, vCol.a), 1.0), 1.0);
   }`, ['aPos', 'aUv', 'aFog', 'aCol']];
 
 /** Light on things that stand on the floor, and the picture on them. */
 const STANDING = `
 const vec3 SUN = vec3(${LIGHT.join(', ')});
-vec3 light(vec3 n) { return vec3(0.68, 0.65, 0.63) + vec3(0.40, 0.41, 0.41) * max(dot(n, SUN), 0.0); }`;
+vec3 light(vec3 n) { return vec3(0.62, 0.58, 0.64) + vec3(0.50, 0.50, 0.44) * max(dot(n, SUN), 0.0); }`;
 const SOLID = `${FINISH}
-  in vec2 vUv, vFog; in vec3 vCol; uniform vec3 uPlain; out vec4 o;
-  void main() { vec4 t = texture(uTex, vUv, -0.5); o = vec4(finish((t.rgb + uPlain * (1.0 - t.a)) * vCol, seen(vFog), 1.0), 1.0); }`;
+  in vec2 vUv, vFog; in vec3 vCol, vAt; uniform vec3 uPlain; out vec4 o;
+  void main() { vec4 t = texture(uTex, vUv, -0.5); float lit = seen(vFog); o = vec4(finish((t.rgb + uPlain * (1.0 - t.a)) * vCol * lamplight(vAt, lit), lit, 1.0), 1.0); }`;
 
 const BOXES = [`${STANDING}
   in vec3 aPos, aNor; in vec2 aFace; // a cuboid one tile wide, standing on 0
   in vec4 aAt, aSize, aTop, aSide; // x, height, y, turn; width, height, depth, brightness; spots on the sheet
   uniform mat4 uVP; uniform vec2 uSize;
-  out vec2 vUv, vFog; out vec3 vCol;
+  out vec2 vUv, vFog; out vec3 vCol, vAt;
   void main() {
     mat2 turn = mat2(cos(aAt.w), sin(aAt.w), -sin(aAt.w), cos(aAt.w));
     vec3 p = aPos * aSize.xyz, n = aNor;
     p.xz = turn * p.xz; n.xz = turn * n.xz; p += aAt.xyz;
     vec4 pic = aNor.y > 0.5 ? aTop : aSide;
     vUv = pic.xy + pic.zw * aFace; vCol = light(n) * aSize.w; vFog = (p.xz + n.xz * 0.15) / uSize;
-    gl_Position = uVP * vec4(p, 1.0);
+    vAt = p; gl_Position = uVP * vec4(p, 1.0);
   }`, SOLID, ['aPos', 'aNor', 'aFace', 'aAt', 'aSize', 'aTop', 'aSide']];
 
 // A shutter hangs over its doorway like a saddle: from the roller along the top, round a bend and down to the floor on
@@ -85,7 +93,7 @@ const BOXES = [`${STANDING}
 const DOORS = [`${STANDING}
   in vec4 aCurve, aCell;
   uniform mat4 uVP; uniform vec2 uSize; uniform vec4 uSlats, uTube;
-  out vec2 vUv, vFog; out vec3 vCol;
+  out vec2 vUv, vFog; out vec3 vCol, vAt;
   const float TOP = ${DOOR_H.toFixed(2)}, HALF = 0.43, BEND = 0.24, FLAT = HALF - BEND, ARC = BEND * 1.5708, LONG = FLAT + ARC + TOP - BEND;
   void main() {
     vec2 p, n; // across the doorway, and up
@@ -104,7 +112,7 @@ const DOORS = [`${STANDING}
     float along = aCurve.x - 0.5;
     vec3 q = aCell.z > 0.5 ? vec3(along, p.y, p.x) : vec3(-p.x, p.y, along), m = aCell.z > 0.5 ? vec3(0.0, n.y, n.x) : vec3(-n.x, n.y, 0.0);
     q.xz += aCell.xy; vCol = light(m); vFog = (q.xz + m.xz * 0.15) / uSize;
-    gl_Position = uVP * vec4(q, 1.0);
+    vAt = q; gl_Position = uVP * vec4(q, 1.0);
   }`, SOLID, ['aCurve', 'aCell']];
 
 // aAt: x, height, y, dial   aAxes: half the picture's width and height on the floor   aPic: spot on the sheet
@@ -245,12 +253,13 @@ export class Arena {
     if (this.cellAt.n) { this.use(this.doors, f, this.doorVao); gl.drawArraysInstanced(gl.TRIANGLES, 0, this.curve, this.cellAt.n / CELL); }
 
     this.use(still, f, s.vao);
-    gl.uniform3fv(still.u.uPlain, PLAIN_KRAFT); gl.uniform2f(still.u.uDrift, 0, 0);
+    gl.uniform3fv(still.u.uPlain, PLAIN_KRAFT); gl.uniform2f(still.u.uDrift, 0, 0); gl.uniform2f(still.u.uWave, 0, 0);
     gl.drawElements(gl.TRIANGLES, s.parts.count, gl.UNSIGNED_SHORT, s.parts.start);
     gl.bindTexture(gl.TEXTURE_2D, s.sheet.tex); gl.uniform3fv(still.u.uPlain, s.plain);
     gl.drawElements(gl.TRIANGLES, s.board.count, gl.UNSIGNED_SHORT, s.board.start);
     gl.bindTexture(gl.TEXTURE_2D, s.ground.tex); gl.uniform3fv(still.u.uPlain, s.sky);
     gl.uniform2f(still.u.uDrift, (f.eye[0] * s.deep + f.now * s.drift[0]) / 12 % 1, (f.eye[2] * s.deep + f.now * s.drift[1]) / 12 % 1);
+    gl.uniform2f(still.u.uWave, f.calm ? 0 : s.wave, f.now * 1.1 % TAU);
     gl.drawElements(gl.TRIANGLES, s.wood.count, gl.UNSIGNED_SHORT, s.wood.start);
 
     gl.bindTexture(gl.TEXTURE_2D, this.parts.tex);
@@ -266,7 +275,7 @@ export class Arena {
 
   use({ p, u }, f, shape) {
     const { gl } = this;
-    gl.useProgram(p); gl.uniformMatrix4fv(u.uVP, false, f.vp); gl.uniform2f(u.uMood, f.flash, this.lit); gl.uniform3fv(u.uDark, this.stage.theme.dark);
+    gl.useProgram(p); gl.uniformMatrix4fv(u.uVP, false, f.vp); gl.uniform2f(u.uMood, f.flash, this.lit); if (u.uLamps) { gl.uniform4fv(u.uLamps, f.lamps); gl.uniform3fv(u.uShine, f.shine); } gl.uniform3fv(u.uDark, this.stage.theme.dark);
     gl.bindVertexArray(shape);
   }
 
@@ -433,10 +442,8 @@ function roundMesh(n) {
 
 /** Kinds of box stack. Each box: x, height, y, then width, height, depth. Every stack turns and mirrors one of these. */
 const STACKS = [
-  [[0, 0, 0, 0.92, 0.46, 0.9], [0.05, 0.46, -0.03, 0.66, 0.34, 0.62]],
-  [[-0.22, 0, 0, 0.46, 0.62, 0.9], [0.23, 0, 0.02, 0.44, 0.8, 0.86]],
-  [[0, 0, 0, 0.9, 0.3, 0.92], [-0.04, 0.3, 0.03, 0.78, 0.28, 0.74], [0.08, 0.58, -0.05, 0.5, 0.22, 0.46]],
-  [[0, 0, 0, 0.9, 0.56, 0.9], [-0.1, 0.56, 0.06, 0.52, 0.24, 0.56]],
+  [[0, 0, 0, 0.94, 0.8, 0.94]], [[0, 0, 0, 0.94, 0.8, 0.94]],
+  [[0, 0, 0, 0.94, 0.56, 0.94], [-0.08, 0.56, 0.03, 0.62, 0.3, 0.62]],
 ];
 
 /** Numbers for the instances of one arena: stacks and posts (whose, then a BOX), cells, rolls; and where the flat things lie. */
@@ -556,11 +563,6 @@ function stillMesh(gl, L, sheet) {
   layBoard(board, L, sheet);
   raiseWalls(parts, L);
   for (const flap of sheet.flaps) shadows.push(foldFlap(board, parts, L, sheet, flap));
-  if (themeOf(L).around === 'wood') for (const [name, x, y] of placed(L.w, L.h)) {
-    const { solid, shades } = things()[name];
-    parts.join(solid, x, y);
-    for (const outline of shades) shadows.push(outline.map(p => [p[0] + x, p[1] + y]));
-  }
   layTable(wood, L, shadows);
   return upload(gl, { parts, board, wood });
 }
@@ -600,9 +602,9 @@ function raiseWalls(m, L) {
     if (card && --gap < 0) { pic = marks[turn++ % marks.length]; gap = 1 + Math.floor(rnd() * 4); }
     const foot = cell(Math.floor((x0 + x1) / 2 + nx * 0.5), Math.floor((y0 + y1) / 2 + ny * 0.5)) === VOID ? TABLE : 0;
     if (!card) sun = hex(shadeOf(theme.side, block)).map((v, i) => v * (sun[i] + 0.16));
-    const a = tint(sun, left ? 0.8 : 1), b = tint(sun, right ? 0.8 : 1);
+    const a = tint(sun, left ? 0.8 : 1), b = tint(sun, right ? 0.8 : 1), low = (c) => tint(c, 0.66); // darker towards the ground
     const at = (x, y, h, u, w, color) => m.add(x, h, y, pic[0] + pic[2] * u, pic[1] + pic[3] * w, color, 0, (x + nx * 0.15) / L.w, (y + ny * 0.15) / L.h);
-    m.quad(at(x0, y0, foot, 0, 1, a), at(x1, y1, foot, 1, 1, b), at(x1, y1, WALL_H, 1, 0, b), at(x0, y0, WALL_H, 0, 0, a));
+    m.quad(at(x0, y0, foot, 0, 1, low(a)), at(x1, y1, foot, 1, 1, low(b)), at(x1, y1, WALL_H, 1, 0, b), at(x0, y0, WALL_H, 0, 0, a));
     if (!tube) return;
     // A glowing tube along the wall. It lights itself, so the dark hardly touches it.
     const glow = (x, y, h, k) => m.add(x + nx * 0.012, h, y + ny * 0.012, PIC.white[0] + PIC.white[2] / 2, PIC.white[1] + PIC.white[3] / 2, tint(tube, k), 0.8, (x + nx * 0.15) / L.w, (y + ny * 0.15) / L.h);
@@ -690,221 +692,3 @@ function upload(gl, meshes) {
   return out;
 }
 
-// --- the still life on the table -------------------------------------------------------------------------------------------
-
-/** What lies where, for a box w by h: off each of its sides, and further apart the longer that side is. */
-const placed = (w, h) => [
-  // in front of it
-  ['mug', w * 0.14 - 0.5, h + FLAP + 4.6], ['cutter', w * 0.5 + 1, h + FLAP + 3.4], ['airmail', w * 0.86 + 0.6, h + FLAP + 4],
-  ['peanuts0', w * 0.33 + 1.2, h + FLAP + 7.7], ['peanuts1', w + 2.5, h + FLAP - 1],
-  // behind it
-  ['string', w * 0.12, -5.2], ['letter', w * 0.52, -4.4], ['tape', w * 0.52 + 5.6, -4.6], ['peanuts3', w * 0.52 + 11.3, -4.4],
-  // beyond the flap on the left, and on the right
-  ['airmail', -FLAP - 5.6, h * 0.2], ['marker', -FLAP - 3.6, h * 0.47], ['peanuts3', -FLAP - 5, h * 0.47 + 7.5],
-  ['tapeGun', w + 3.6, h * 0.22], ['labels', w + 2.9, h * 0.62], ['peanuts0', w + 4.4, h * 0.88],
-  // where a longer side leaves a gap
-  ...(w > 20 ? [['peanuts2', w * 0.33, -3.4]] : []), ...(h > 26 ? [['peanuts2', w + 3.4, h * 0.5]] : []),
-];
-
-const HALFWAY = (() => { const h = VIEW.map((v, i) => v + LIGHT[i]), l = Math.hypot(...h); return h.map(v => v / l); })(); // where highlights sit
-const WINDOW = [-0.36, 0.1, 0.93]; // a little light from the front, which makes round what faces us
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit = (a) => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
-
-/** Turns, cuts and bends simple shapes, and works light and shine into their colours. The camera's angle never changes. */
-class Shaper {
-  constructor() { this.m = new Mesh(); this.shades = []; this.lie = 0; this.move(0, 0, 0); }
-
-  /** Whatever it makes next is turned, and then moved to (x, y). */
-  move(turn, x, y) { this.c = Math.cos(turn); this.s = Math.sin(turn); this.x = x; this.y = y; }
-
-  /** What was made since corner `from` throws one shadow together. */
-  cast(from) { this.shades.push(shade(this.m, from)); }
-
-  corner([x, h, y], [nx, nh, ny], color, gloss = 0, pic = PIC.white, u = 0.5, w = 0.5) {
-    const { c, s, lie } = this;
-    if (lie) { [h, y] = [lie - y, h]; [nh, ny] = [-ny, nh]; } // on its side, `lie` above the table, its top towards us
-    [x, y] = [x * c - y * s + this.x, x * s + y * c + this.y]; [nx, ny] = [nx * c - ny * s, nx * s + ny * c];
-    const dot = (l) => Math.max(0, nx * l[0] + nh * l[1] + ny * l[2]);
-    const sun = dot(LIGHT), soft = 0.17 * dot(WINDOW), shine = gloss * dot(HALFWAY) ** 26;
-    const lit = [color[0] * (0.56 + 0.52 * sun + soft) + shine, color[1] * (0.59 + 0.48 * sun + soft) + shine, color[2] * (0.67 + 0.38 * sun + soft) + shine];
-    return this.m.add(x, TABLE + h, y, pic[0] + pic[2] * u, pic[1] + pic[3] * w, lit, 1);
-  }
-
-  /** Rings [radius, height, colour, gloss] from the foot upwards. The same ring twice makes a sharp edge. */
-  lathe(rings, seg, look = null) {
-    const from = this.m.size;
-    const slopes = rings.slice(1).map(([r, h], i) => { // which way the skin between two rings looks: out, up
-      const dr = r - rings[i][0], dh = h - rings[i][1];
-      return dr || dh ? unit([dh, -dr]) : null;
-    });
-    const rows = rings.map(([r, h, color, gloss], i) => {
-      const [ar, ah] = slopes[i - 1] || [0, 0], [br, bh] = slopes[i] || [0, 0], [nr, nh] = unit([ar + br, ah + bh]), row = [];
-      for (let j = 0; j <= seg; j++) {
-        const t = j / seg * TAU, x = Math.cos(t), y = Math.sin(t);
-        row.push(this.corner([x * r, h, y * r], [x * nr, nh, y * nr], color, gloss, ...(look?.(t, h, i) || [])));
-      }
-      return row;
-    });
-    slopes.forEach((slope, i) => { if (slope) for (let j = 0; j < seg; j++) this.m.quad(rows[i][j + 1], rows[i][j], rows[i + 1][j], rows[i + 1][j + 1]); });
-    this.cast(from);
-  }
-
-  /** A flat piece cut along `shape` ([x, y] clockwise from above), from height a to b, with a softened upper edge. */
-  slab(shape, a, b, color, gloss = 0, soft = 0.07) {
-    const from = this.m.size, n = shape.length, cx = shape.reduce((s, p) => s + p[0], 0) / n, cy = shape.reduce((s, p) => s + p[1], 0) / n;
-    const low = [], high = [], lid = [], mid = this.corner([cx, b, cy], [0, 1, 0], color, gloss * 0.5);
-    shape.forEach(([x, y], i) => {
-      const p = shape[(i + n - 1) % n], q = shape[(i + 1) % n], [nx, ny] = unit([p[1] - q[1], q[0] - p[0]]);
-      const k = 1 - soft / Math.max(soft, Math.hypot(x - cx, y - cy));
-      low.push(this.corner([x, a, y], [-nx, 0, -ny], color));
-      high.push(this.corner([x, b - soft * 0.7, y], [-nx * 0.8, 0.6, -ny * 0.8], color, gloss));
-      lid.push(this.corner([cx + (x - cx) * k, b, cy + (y - cy) * k], [-nx * 0.12, 0.99, -ny * 0.12], color, gloss));
-    });
-    for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n;
-      this.m.quad(low[j], low[i], high[i], high[j]); this.m.quad(high[j], high[i], lid[i], lid[j]); this.m.tri.push(lid[j], lid[i], mid);
-    }
-    this.cast(from);
-  }
-
-  /**
-   * A round cord through points [x, height, y, radius]. `up`: any direction it never runs along. `arc`: how much of its
-   * skin. Its shadow follows every bend, unless it is `short`.
-   */
-  cord(points, color, { gloss = 0, sides = 6, up = [0, 1, 0], arc = [0, TAU], short = false } = {}) {
-    const from = this.m.size, rows = points.map((p, i) => {
-      const q = points[Math.max(0, i - 1)], r = points[Math.min(points.length - 1, i + 1)], way = [r[0] - q[0], r[1] - q[1], r[2] - q[2]];
-      const along = unit(way), side = unit(cross(up, along)), top = cross(along, side), row = [];
-      const lean = (q[3] - r[3]) / (Math.hypot(...way) || 1); // where it gets thinner, its surface looks ahead
-      for (let j = 0; j <= sides; j++) {
-        const t = arc[0] + j / sides * (arc[1] - arc[0]), n = side.map((v, k) => v * Math.cos(t) + top[k] * Math.sin(t));
-        row.push(this.corner(n.map((v, k) => p[k] + v * p[3]), unit(n.map((v, k) => v + along[k] * lean)), color, gloss));
-      }
-      return row;
-    });
-    for (let i = 0; i + 1 < rows.length; i++) {
-      for (let j = 0; j < sides; j++) this.m.quad(rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]);
-      if (!short) this.shades.push(shade(this.m, rows[i][0], rows[i + 1][sides] + 1));
-    }
-    if (short) this.cast(from);
-  }
-
-  /** A sheet of paper w by d around (x, y), its corners lifted a little: far left, far right, near right, near left. */
-  card(w, d, pic, lift, x = 0, y = 0) {
-    const from = this.m.size, at = (i, j, k) => this.corner([x + (i - 0.5) * w, lift[k], y + (j - 0.5) * d], [0, 1, 0], WHITE, 0, pic, i, j);
-    this.m.quad(at(0, 1, 3), at(1, 1, 2), at(1, 0, 1), at(0, 0, 0));
-    this.cast(from);
-  }
-}
-
-/** Outline of a bar with round ends from (x0, y0) to (x1, y1). */
-function pill(x0, y0, x1, y1, wide) {
-  const turn = Math.atan2(y1 - y0, x1 - x0) - Math.PI / 2, out = [], n = 6;
-  for (const [x, y, from] of [[x1, y1, turn], [x0, y0, turn + Math.PI]]) for (let i = 0; i <= n; i++) {
-    const t = from + i / n * Math.PI;
-    out.push([x + Math.cos(t) * wide / 2, y + Math.sin(t) * wide / 2]);
-  }
-  return out;
-}
-
-const ENAMEL = hex('#f7f3e8'), COFFEE = hex('#4b2a16'), CREMA = hex('#8a5a31'), SKY = hex('#2f69ad'), NAVY = hex('#1f3a5f'), MUSTARD = hex('#dda12f');
-const SLATE = hex('#3a4048'), STEEL = hex('#aebdca'), TAPE = hex('#c4935a'), TAPE_EDGE = hex('#d8b078'), CORE = hex('#a97c46'), TWINE = hex('#d8bb85');
-const LABEL = hex('#f4efe2'), BACKING = hex('#d5dfe4'), FOAM = hex('#f3efe2'), MINT = hex('#dcefe6');
-
-/** What somebody left on the packing table, modelled once: name -> { solid, shades }. One tile is about two centimetres. */
-const things = once(() => {
-  const out = {}, make = (name, turn, draw) => { const s = new Shaper(); s.move(turn, 0, 0); draw(s); out[name] = { solid: s.m.shown(), shades: s.shades }; };
-
-  make('mug', 0.35, (s) => {
-    const print = (t, h) => [PIC.mug, Math.max(0.02, 0.89 - t / Math.PI), 1 - Math.max(0, Math.min(1, (h - 0.3) / 3))]; // on the side we see
-    s.lathe([[1.55, 0, ENAMEL], [1.9, 0.1, ENAMEL], [2, 0.3, ENAMEL], [2, 0.3, ENAMEL], [2, 3.3, ENAMEL, 0.1], [2, 3.3, SKY], [1.96, 3.42, SKY, 0.5],
-      [1.86, 3.42, SKY, 0.5], [1.8, 3.3, ENAMEL], [1.76, 2.6, STEEL]], 36, (t, h, i) => (i === 3 || i === 4 ? print(t, h) : null));
-    s.lathe([[1.77, 2.66, CREMA], [1.5, 2.68, COFFEE], [0.9, 2.68, COFFEE, 0.3], [0, 2.68, COFFEE]], 36);
-    const handle = [];
-    for (let i = 0; i <= 12; i++) { const t = i / 12 * Math.PI; handle.push([1.9 + 1.3 * Math.sin(t) ** 0.8, 1.72 + 1.05 * Math.cos(t), 0, 0.24]); }
-    s.cord(handle, ENAMEL, { gloss: 0.3, sides: 8, up: [0, 0, 1] });
-  });
-
-  const roll = (s, inner, outer, tall, side, edge) => { // tape or labels, wound on a cardboard core
-    const rings = [[outer, 0, side], [outer, tall, side, 0.25], [outer, tall, edge]], n = 4;
-    for (let i = 1; i <= n; i++) rings.push([outer + (inner + 0.18 - outer) * i / n, tall, tint(edge, i % 2 ? 0.93 : 1)]);
-    rings.push([inner + 0.18, tall, CORE], [inner, tall, CORE], [inner, tall, tint(CORE, 0.8)], [inner, 0.02, tint(CORE, 0.45)]);
-    s.lathe(rings, 32);
-  };
-  make('tape', 0, (s) => roll(s, 1.15, 2.2, 1.3, TAPE, TAPE_EDGE));
-
-  make('tapeGun', 0.12, (s) => {
-    roll(s, 1.05, 2.15, 1.5, TAPE, TAPE_EDGE);
-    s.slab(pill(0.2, 0.3, 2.5, 2.3, 1.3), 0.1, 0.5, NAVY);
-    s.lathe([[0.95, 0.9, SKY], [0.95, 1.55, SKY, 0.2], [0.8, 1.7, SKY, 0.4], [0.3, 1.72, NAVY, 0.2], [0, 1.72, NAVY]], 22);
-    s.slab(pill(0, 0, 4.1, -1.5, 0.95), 0.9, 1.35, SKY, 0.3, 0.12);
-    s.slab([[3.7, -2.5], [4.35, -2.55], [4.9, -0.75], [4.25, -0.6]], 0.15, 1.5, STEEL, 0.5);
-    s.slab(pill(2.2, 1.9, 4.3, 5.5, 1.35), 0.1, 1.25, MUSTARD, 0.4, 0.22);
-    s.slab(pill(2.75, 2.85, 3.95, 4.9, 0.62), 1.2, 1.33, SLATE);
-    s.slab([[0.1, -2.17], [3.75, -2.5], [3.77, -2.42], [0.1, -2.09]], 0.05, 1.45, TAPE_EDGE, 0.2, 0.02);
-  });
-
-  make('cutter', -0.32, (s) => {
-    s.slab([[2.7, -0.42], [4.7, -0.42], [5.35, 0.42], [2.7, 0.42]], 0.22, 0.34, STEEL, 0.6, 0.05);
-    s.slab(pill(-3.1, 0, 2.7, 0, 1.35), 0, 0.78, MUSTARD, 0.45, 0.2);
-    s.slab(pill(-2.2, 0, 2.2, 0, 0.56), 0.74, 0.84, SLATE);
-    s.slab(pill(0.9, 0, 1.5, 0, 0.8), 0.8, 1.08, NAVY, 0.3, 0.1);
-  });
-
-  make('labels', 0.16, (s) => {
-    s.card(6, 2, PIC.labels, [0.2, 0.05, 0.05, 0.2], 3.4, 1);
-    s.lie = 1.6; roll(s, 0.65, 1.6, 2, LABEL, BACKING);
-  });
-
-  make('marker', 0.5, (s) => {
-    s.lie = 0.45;
-    s.lathe([[0, 0, SLATE], [0.36, 0, SLATE], [0.42, 0.1, SLATE], [0.42, 3.6, SLATE, 0.5], [0.42, 3.6, SKY], [0.47, 3.65, SKY, 0.5], [0.47, 5.1, SKY, 0.5],
-      [0.36, 5.35, SKY, 0.3], [0, 5.35, SKY]], 14);
-  });
-
-  make('airmail', 0.2, (s) => s.card(7, 4.6, PIC.envelope0, [0.06, 0.06, 0.1, 0.42]));
-  make('letter', -0.12, (s) => s.card(7, 4.6, PIC.envelope1, [0.06, 0.06, 0.1, 0.42]));
-
-  make('string', 0, (s) => {
-    // A ball in three layers: thread all over it, then two bands wound across. [tilt, turn, first, last, lift]
-    const r = 1.68, SEG = 20, up0 = r + 0.1, core = [];
-    for (let i = 0; i <= 6; i++) { const t = (i / 6 - 0.5) * Math.PI; core.push([Math.cos(t) * r * 0.96, up0 + Math.sin(t) * r * 0.96, tint(TWINE, 0.7)]); }
-    s.lathe(core, 16);
-    for (const [tilt, turn, first, last, lift] of [[1.5, 0.15, -8, 8, 0], [1.29, 5.8, -2, 2, 0.12], [1.05, 4.4, 0, 3, 0.23]]) {
-      const up = [Math.sin(tilt) * Math.cos(turn), Math.cos(tilt), Math.sin(tilt) * Math.sin(turn)], u = [-Math.sin(turn), 0, Math.cos(turn)], w = cross(up, u);
-      for (let i = first; i <= last; i++) {
-        const a = i * 0.155, off = Math.sin(a) * r, wide = Math.cos(a) * r + lift, out = Math.PI - a, ring = [];
-        for (let k = 0; k <= SEG + 1; k++) { // one step more than all the way round, so that no seam shows
-          const t = k / SEG * TAU, [x, h, y] = up.map((v, j) => v * off + (u[j] * Math.cos(t) + w[j] * Math.sin(t)) * wide);
-          ring.push([x, h + up0, y, 0.15]);
-        }
-        s.cord(ring, tint(TWINE, 0.86 + 0.1 * (Math.abs(i) % 3)), { up, sides: 3, arc: [out - 1.6, out + 1.6], short: true });
-      }
-    }
-    s.shades = []; s.cast(0); // one round shadow for the lot
-    const loose = [[1, 0.96, 1.28, 0.1], [1.25, 0.5, 1.6, 0.1], [1.5, 0.2, 1.8, 0.1]]; // its end hangs down and wanders off
-    for (let i = 0; i <= 24; i++) { const t = i / 24; loose.push([1.9 + t * 8, 0.09, 1.95 + t * 1.5 + Math.sin(t * 10) * 0.5, 0.09]); }
-    s.cord(loose, TWINE, { sides: 4 });
-  });
-
-  // Packing peanuts, every one a fat S, scattered so that none lies on another. [how many, how far out]
-  const rnd = rng32(7), STEPS = 12;
-  [[5, 2.3], [5, 2.3], [4, 1.9], [5, 2.5]].forEach(([count, spread], k) => make('peanuts' + k, 0, (s) => {
-    const taken = [];
-    for (let tries = 0; tries < 200 && taken.length < count; tries++) {
-      const turn = rnd() * TAU, a = rnd() * TAU, far = Math.sqrt(rnd()) * spread, x = Math.cos(a) * far, y = Math.sin(a) * far;
-      const spine = [-0.9, 0, 0.9].map(t => [x + Math.cos(turn) * t, y + Math.sin(turn) * t]);
-      if (taken.some(other => other.some(p => spine.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1)))) continue;
-      taken.push(spine);
-      const bend = rnd() < 0.5 ? 0.42 : -0.42, points = [];
-      for (let j = 0; j <= STEPS; j++) {
-        const t = -Math.cos(j / STEPS * Math.PI) / 2, end = Math.max(0, 1 - (0.5 - Math.abs(t)) * 4); // closer together where the ends get round
-        points.push([t * 2.1, 0.36, -Math.sin(t * 5) * bend, 0.38 * Math.sqrt(1 - end * end) + 0.002]);
-      }
-      s.move(turn, x, y);
-      s.cord(points, rnd() < 0.6 ? FOAM : MINT, { sides: 8, short: true });
-    }
-  }));
-  return out;
-});

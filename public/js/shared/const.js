@@ -1,7 +1,7 @@
 // Every tunable number in the game lives here, so balance changes never touch logic.
 // Distances are in tiles, times in seconds, speeds in tiles per second.
 
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 export const SECRET = /^[a-z2-9]{10}$/; // the party in a link on a plain web host, see net/mesh.js
 
 export const TICK = 1 / 60;
@@ -70,6 +70,23 @@ export const HIDE_AFTER = 0.8; // stand still this long out of sight and the sca
 export const HIDE_MAX = 7; // ...until you have stood there this long
 export const HIDE_MAX_DUEL = 3; // with two left there is less patience for it
 
+// --- power-ups -------------------------------------------------------------
+export const POWER = { TURBO: 0, SHIELD: 1, FREEZE: 2 };
+export const GIFT_FIRST = 4; // seconds into the match
+export const GIFT_EVERY = 5.5;
+export const GIFT_MAX = 2; // so many lie about at once
+export const GIFT_R = 0.85; // how close is close enough
+export const TURBO_TIME = 4;
+export const TURBO = 1.3; // this much faster, and the dash comes back twice as fast
+export const SHIELD_TIME = 8; // or until it has stopped one hand-over
+export const SHIELD_SAFE = 0.9; // nobody gets through this soon after it broke
+export const SHIELD_STUN = 0.45; // for whoever ran into it
+export const FREEZE_R = 5;
+export const FREEZE_TIME = 1.2;
+
+export const EMOTES = 4;
+export const EMOTE_GAP = 0.9; // seconds between two of one person
+
 export const holdSpeed = (heat01) => HOLD_SPEED + HOLD_PANIC * heat01;
 
 // --- cells -----------------------------------------------------------------
@@ -88,7 +105,8 @@ export const ACT = { DASH: 1, SMASH: 2, TP: 3, SNARE: 4, ARM: 5, LOCK: 6, DECOY:
 
 // --- things that happened (host -> everyone) --------------------------------
 export const EV = { GO: 1, PASS: 2, DROP: 3, LAND: 4, BOOM: 5, OUT: 6, DASH: 7, SMASH: 8, TP: 9, ARM: 10, SNARE: 11,
-  LOCK: 12, UNLOCK: 13, DECOY: 14, POP: 15, WIN: 16, RESTOCK: 17, DUD: 18, BASH: 19, HURT: 20, BACK: 21 };
+  LOCK: 12, UNLOCK: 13, DECOY: 14, POP: 15, WIN: 16, RESTOCK: 17, DUD: 18, BASH: 19, HURT: 20, BACK: 21,
+  POWER: 22, BLOCK: 23, EMOTE: 24 };
 
 // --- people ----------------------------------------------------------------
 // Ten colours picked to stay apart from each other and from cardboard tan.
@@ -107,6 +125,17 @@ export const COLORS = [
 ];
 
 export const HATS = ['cap', 'beanie', 'hardhat', 'propeller', 'tophat', 'headphones', 'crown', 'chef', 'cone', 'cowboy'];
+
+/** What a dash leaves behind. Everybody starts with the first, the rest is earned on this device. */
+export const TRAILS = [
+  { id: 'dust', name: 'Dust' },
+  { id: 'stars', name: 'Stars', played: 2 },
+  { id: 'bubbles', name: 'Bubbles', played: 5 },
+  { id: 'fire', name: 'Fire', wins: 2 },
+  { id: 'petals', name: 'Petals', played: 12 },
+  { id: 'rainbow', name: 'Rainbow', wins: 8 },
+];
+export const earned = (i, { played, wins }) => played >= (TRAILS[i].played || 0) && wins >= (TRAILS[i].wins || 0);
 
 export const BOT_NAMES = ['Parcel Pete', 'Stampy', 'Miss Labels', 'Sendalot', 'Bubble Rap', 'Tapeworm', 'Paige Post', 'Boxanne',
   'Flat Pat', 'Zip', 'Crate Dane', 'Mailissa', 'Dropoff Dan', 'Fragile Fay', 'Return Rita', 'Cardboardo'];

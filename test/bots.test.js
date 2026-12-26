@@ -122,6 +122,7 @@ test('hard bots beat easy ones', () => {
 function alike(seed, carrying, places, hiding) {
   const worlds = places.map(spots => {
     const M = new Match({ level: levelById('depot'), roster: crew(4, () => -1), seed });
+    M.nextGift = 1e9; // where power-ups turn up depends on where everybody is
     while (M.t < 0) M.step(DT);
     const bot = carrying ? M.bombs[0].slot : (M.bombs[0].slot + 1) % 4, rest = M.list.filter(p => p.slot !== bot).sort((p, q) => !!M.bombOf(q.slot) - !!M.bombOf(p.slot));
     const put = (p, [x, y]) => { p.m.x = p.px = p.ax = x; p.m.y = p.py = p.ay = y; p.still = hiding ? C.HIDE_AFTER + 0.1 : 0; };

@@ -168,7 +168,7 @@ export function createServer({ maxRooms = 300, log = () => {} } = {}) {
         if (m.v !== PROTOCOL) { err(s, 'version', 'This page is out of date. Reload it.'); break; }
         s.key = typeof m.key === 'string' && m.key.length >= 8 && m.key.length <= 64 ? m.key : '';
         s.page = typeof m.page === 'string' ? m.page.slice(0, 16) : '';
-        s.who = { name: m.name, color: m.color, hat: m.hat };
+        s.who = { name: m.name, color: m.color, hat: m.hat, trail: m.trail };
         break;
       case 'create': enter(s, openRoom(false)); break;
       case 'join': {

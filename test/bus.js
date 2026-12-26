@@ -127,9 +127,9 @@ class Eyes {
     for (const c of v.chars) {
       if (c.decoy) continue;
       const m = c.mine && W.me ? W.me : { x: c.x, y: c.y, vx: c.vx, vy: c.vy, ang: c.ang, stunT: c.stun ? 0.3 : 0, dashCd: 1 };
-      this.list.push(this.players[c.slot] = { slot: c.slot, m, still: c.still, on: c.here, brain: null, decoyCd: c.mine ? W.decoyCd : 9 });
+      this.list.push(this.players[c.slot] = { slot: c.slot, m, still: c.still, on: c.here, shieldTo: c.shield > 0 ? v.time + c.shield : -9, brain: null, decoyCd: c.mine ? W.decoyCd : 9 });
     }
-    this.bombs = v.bombs; this.decoys = v.chars.filter(c => c.decoy).map(c => ({ id: +c.key.slice(1), slot: c.slot, m: c }));
+    this.gifts = v.gifts; this.bombs = v.bombs; this.decoys = v.chars.filter(c => c.decoy).map(c => ({ id: +c.key.slice(1), slot: c.slot, m: c }));
     this.doors = v.doors.map(d => ({ lock: d.shut ? Math.max(0.1, d.left) : 0, cd: d.cd })); this.traps = v.traps;
     this.view = v;
   }

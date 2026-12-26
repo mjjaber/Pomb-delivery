@@ -55,7 +55,7 @@ test('nobody can hold a blast off by passing it back and forth', () => {
 
 test('blasts are spread out: no moment after a hand-over is the usual one', () => {
   const bins = new Array(40).fill(0); let n = 0;
-  for (let seed = 1; seed <= 300; seed++) {
+  for (let seed = 1; seed <= 900; seed++) {
     const M = match(6, seed); apart(M); M.nextDrop = 1e9; let next = 1.5, last = -9; // one bomb only
     const other = () => M.list.find(p => p.alive && p.slot !== holder(M) && p.slot !== M.bombs[0].giver);
     while (!has(M, EV.BOOM) && M.t < 61) { if (M.t > next) { const q = other(); M.pass(M.bombs[0], q); last = M.t; next = M.t + 1.2 + M.rnd() * 3; } apart(M); M.step(DT); }

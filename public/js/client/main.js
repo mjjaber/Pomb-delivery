@@ -50,7 +50,7 @@ export const app = {
   invite: codeIn(location.hash), // the party an invite link asked for
   online: null,
 
-  who() { const d = store.data; return { name: d.name, color: d.color, hat: d.hat }; },
+  who() { const d = store.data; return { name: d.name, color: d.color, hat: d.hat, trail: d.trail }; },
   setWho(p) { store.set({ ...p, named: p.name !== undefined ? true : store.data.named }); session?.cmd({ k: 'me', ...this.who() }); },
   /** sound, buzz, swap, quality, calm, full */
   set(key, value) {

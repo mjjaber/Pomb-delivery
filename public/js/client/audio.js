@@ -200,6 +200,9 @@ export const SOUNDS = {
   land: [0.42, 0.95, [hit, 0, 1, [108, 0.8, 0.06], [201, 1, 0.05], [372, 0.9, 0.034], [694, 0.7, 0.02], [1245, 0.5, 0.012]],
     [hiss, 0, 0.1, 0.9, { f: 3000, to: 400, fall: 0.02 }],
     [hit, 0.17, 0.34, [125, 0.9, 0.04], [231, 1, 0.035], [428, 0.8, 0.024], [800, 0.5, 0.012]], [hiss, 0.17, 0.05, 0.25, { f: 2200, fall: 0.01 }], [push, 1.6]],
+  power: [0.6, 0.8, bell(0, 0.4, 784, 0.07), bell(0.06, 0.4, 1047, 0.07), bell(0.12, 0.4, 1319, 0.07), bell(0.18, 0.5, 2093, 0.16)],
+  freeze: [0.8, 0.85, [sing, 0, 0.3, 0.5, { f: 2600, to: 700, bend: 0.7, edge: 0.6, fall: 0.12 }], [crackle, 0.03, 0.6, 1, { from: 120, to: 18, lo: 2500, hi: 7000, last: 0.2 }], bell(0.05, 0.35, 2637, 0.2), bell(0.13, 0.3, 3520, 0.2)],
+  block: [0.6, 0.9, [hit, 0, 1, [420, 0.9, 0.09], [840, 0.7, 0.08], [1330, 0.5, 0.06], [2100, 0.3, 0.05]], [sing, 0, 0.2, 0.7, { f: 300, to: 900, bend: 0.6, fall: 0.07 }], bell(0.06, 0.35, 1760, 0.14)],
   dud: [0.78, 0.8, [raspberry, 0, 0.66]],
   bed: [2, 0.6, ...[[0, 1], [0.375, 0.45], [0.5, 0.8], [1, 1], [1.375, 0.45], [1.5, 0.8], [1.75, 0.6]].map(([at, a]) =>
     [hit, at, a, [98, 0.9, 0.07], [196, 0.8, 0.045], [335, 0.7, 0.028], [520, 0.45, 0.014]]),
@@ -543,6 +546,9 @@ export class Sound {
       case EV.DECOY: this.there(view, 'squeak', e.x, e.y, own ? 0.38 : 0.18, own); break;
       case EV.POP: this.there(view, 'pop', e.x, e.y, 0.6, own || (me >= 0 && e.by === me)); break;
       case EV.RESTOCK: { const c = L.crates[e.crate]; this.there(view, 'stamp', c.x, c.y, 0.35, false, 0.75); break; }
+      case EV.POWER: this.there(view, e.kind === 2 ? 'freeze' : 'power', e.x, e.y, own || e.hit.indexOf(me) >= 0 ? 0.8 : 0.4, own); break;
+      case EV.BLOCK: this.there(view, 'block', this.px[e.slot], this.py[e.slot], 0.8, own || (me >= 0 && e.by === me)); break;
+      case EV.EMOTE: this.there(view, 'squeak', this.px[e.slot], this.py[e.slot], own ? 0.4 : 0.25, own, [1.35, 0.7, 1.7, 1][e.n]); break;
       case EV.DUD: this.there(view, 'dud', this.px[e.slot], this.py[e.slot], 1, own); break;
     }
   }

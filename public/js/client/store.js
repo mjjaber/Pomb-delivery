@@ -1,7 +1,7 @@
 // What the game remembers on this device: who you are, how you like it, how you have done.
 // Storage can be missing or refuse (private windows do), so nothing here ever throws.
 
-import { COLORS, HATS, NAME_MAX } from '../shared/const.js';
+import { COLORS, HATS, NAME_MAX, TRAILS } from '../shared/const.js';
 import { cleanName } from '../shared/party.js';
 
 const KEY = 'bomb-delivery';
@@ -23,6 +23,7 @@ export const store = {
     named: flag(raw.named, false), // they chose it themselves
     color: int(raw.color, 0, COLORS.length - 1, any(COLORS.length)),
     hat: int(raw.hat, 0, HATS.length - 1, any(HATS.length)),
+    trail: int(raw.trail, 0, TRAILS.length - 1, 0),
     sound: flag(raw.sound, true), buzz: flag(raw.buzz, true), swap: flag(raw.swap, false),
     quality: pick(raw.quality, ['auto', 'high', 'medium', 'low'], 'auto'),
     calm: typeof raw.calm === 'boolean' ? raw.calm : null, // null: follow the device's "reduce motion"

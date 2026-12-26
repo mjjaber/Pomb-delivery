@@ -12,6 +12,7 @@ the page that runs the match. A match lasts 60 seconds at most, and the last cou
 | Run | drag anywhere on the left half | WASD or arrows | left stick |
 | Dash: through box stacks, out of trouble, and with the bomb through locked doors | DASH, or any tap on the right | Space | A |
 | Throw a decoy that runs off in your place | DECOY | Q | X |
+| Send a face to everybody | the small face button | 1 to 4 | - |
 | Lock the door behind you, or arm a strip of tape | LOCK / ARM | E | Y |
 | Teleport | run onto a ring; the pair is then closed for 3 s |  |  |
 | Hide | stand still behind a wall; the carrier's scanner misses you |  |  |
@@ -71,4 +72,4 @@ npm test
 
 runs the rules, the arenas, the bots, the server and whole matches on a pretend bad network in well under a minute.
 
-Fonts: Big Shoulders Stencil Display and Barlow Semi Condensed, both under the SIL Open Font License (`public/fonts/LICENSE.txt`).
+Fonts: Lilita One and Fredoka, both under the SIL Open Font License (`public/fonts/LICENSE.txt`).

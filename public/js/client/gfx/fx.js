@@ -23,6 +23,7 @@ const PAINT = C.COLORS.map(c => parseInt(c.hex.slice(1), 16));
 const HAT_PAINT = { hardhat: 0xffd21f, tophat: 0x3a3a48, headphones: 0x3a3a48, crown: 0xffc22e, cone: 0xff7417 };
 const cloth = (c) => (((c >> 16) * 0.66) << 16) | ((((c >> 8) & 255) * 0.66) << 8) | ((c & 255) * 0.66);
 
+const COINS = [0xffc21c, 0x57a4ff, 0x6fe6ff], BUBBLES = [0xe2f6ff, 0xbfe6ff, 0xffd9f2], PETALS = [0xff9ec6, 0xffc4dc, 0xffffff], RAINBOW = [0xff4d5e, 0xff9a2e, 0xffe03a, 0x3ddc72, 0x35a8ff, 0xb060ff];
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -99,7 +100,7 @@ vec3 fire(float h, vec3 smoke) {
 }
 // What is out of sight is darker, cooler and greyer, just as the arena shows it.
 uniform vec3 uDark;
-vec3 dim(vec3 c, float lit) { return mix(mix(c, dot(c, vec3(0.30, 0.59, 0.11)) * uDark, 0.5) * 0.47, c, lit); }
+vec3 dim(vec3 c, float lit) { return mix(mix(c, dot(c, vec3(0.30, 0.59, 0.11)) * uDark, 0.28) * uDark * 0.58, c, lit); }
 `;
 const SIGHT = `
 uniform sampler2D uFog; uniform vec2 uSize;
@@ -544,17 +545,18 @@ export class Fx {
   layGlows(v, f) {
     const calm = f.calm ? 0.45 : 1, { glowS } = this;
     glowS.n = 0;
-    for (const b of this.blasts) { const t = (v.now - b.t) / 0.7; if (t >= 0 && t < 1) this.glow(b.x, b.y, 3 + 3.4 * Math.sqrt(t), 1.05 * calm * (1 - t) * (1 - t), 0xff8a2a); }
+    for (const b of this.blasts) { const t = (v.now - b.t) / 0.7; if (t >= 0 && t < 1) this.glow(b.x, b.y, 3 + 3.4 * Math.sqrt(t), 0.8 * calm * (1 - t) * (1 - t), 0xff8a2a); }
     for (const b of v.bombs) {
       const c = b.on ? this.courier(v, b.show) : null; if (!c || c.vis <= 0) continue;
       const beat = Math.exp(-Math.max(0, v.now - b.last) * 7) * (f.calm ? 0.4 : 1);
-      this.glow(c.x, c.y, 2.1 + 0.8 * beat, (0.2 + 0.22 * b.heat + 0.32 * beat) * c.vis, b.heat > 0.55 ? 0xff4a1c : 0xff9a35);
+      this.glow(c.x, c.y, 2.1 + 0.8 * beat, (0.12 + 0.16 * b.heat + 0.24 * beat) * c.vis, b.heat > 0.55 ? 0xff4a1c : 0xff9a35);
     }
     for (const c of v.chars) if (c.twin && !c.mine) this.glow(c.x, c.y, 2.2, 0.25 * c.vis, 0xff9a35);
     for (const c of v.chars) {
       if (c.decoy || !c.here || c.vis < 0.3) continue;
       const t = (v.now - this.dashT[c.slot]) / 0.45; if (t >= 0 && t < 1) this.glow(c.x, c.y, 1.7, 0.7 * (1 - t), PAINT[c.color]);
     }
+    for (const g of v.gifts) this.glow(g.x, g.y, 1.7, 0.42 + 0.12 * Math.sin(v.now * 4), COINS[g.kind]);
     if (f.low) return;
     const { pads } = v.level;
     for (const p of v.pads) if (p.cd <= 0) this.glow(pads[p.id].x, pads[p.id].y, 1.7, 0.26 + 0.08 * Math.sin(v.now * 3 + p.id), PAD_LIGHT[p.pair]);
@@ -664,7 +666,7 @@ export class Fx {
     for (const c of v.chars) {
       if (!(c.decoy || c.here) || c.vis <= 0) continue;
       this.mark(c.x, c.y, 0.46, 0.42, 0, 0.42 * c.vis, SOFT, 0);
-      this.mark(c.x + HEAD_H * SHADOW[0] * 0.55, c.y + HEAD_H * SHADOW[1] * 0.55, 0.66, 0.42, SUN, 0.34 * c.vis, SOFT, 0);
+      this.mark(c.x + HEAD_H * SHADOW[0] * 0.55, c.y + HEAD_H * SHADOW[1] * 0.55, 0.82, 0.52, SUN, 0.42 * c.vis, SOFT, 0);
       if (c.holder) this.mark(c.x + HOLD_H * SHADOW[0], c.y + HOLD_H * SHADOW[1], 0.46, 0.46, 0, 0.36 * c.vis, SOFT, 0);
     }
     for (const b of v.bombs) {
@@ -765,6 +767,7 @@ export class Fx {
       const out = 1 - (1 - u) ** 3;
       this.ring(h[o], h[o + 1], h[o + 2] + (h[o + 3] - h[o + 2]) * out, h[o + 4] * (1 - 0.6 * u), 1 - u * u, h[o + 7], h[o + 8], 0, h[o + 9]);
     }
+    for (const g of v.gifts) this.ring(g.x, g.y, 0.5 + 0.04 * Math.sin(v.now * 4), 2.4 * px, 0.9, COINS[g.kind], 10, v.now * 0.25 % 1);
     for (const b of v.bombs) if (b.on) this.ripple(v, b.id, b.x, b.y, b, px, v.holding && b.slot === v.me ? 0.45 : 0.85);
     for (const c of v.chars) if (c.twin && !c.mine) this.ripple(v, c.key, c.x, c.y, c.twin, px, 0.85);
     if (v.holding && this.me) { // the scanner sweeps out from me
@@ -980,15 +983,49 @@ export class Fx {
         a[o + VX] = c.vx * 0.15; a[o + VY] = c.vy * 0.15;
         this.shove(a, o, rnd(0, TAU), rnd(0.8, 2.4), rnd(0.8, 2.6));
       }
-      if (c.speed > 0.8 && Math.random() < 9 * dt) {
+      if (c.speed > 0.8 && Math.random() < 9 * dt && !c.turbo) {
         const o = this.puff(c.x - c.vx * 0.05, c.y - c.vy * 0.05, 0.08, rnd(0.1, 0.16), 0.32, CREAM);
         this.puffs.a[o + VH] = 0.4;
+      }
+    }
+    for (const c of v.chars) {
+      if (c.decoy || !c.here || c.vis < 0.4) continue;
+      const t = v.now - this.dashT[c.slot];
+      if (t < 0.32 && c.speed > 0.3) this.wake(c, c.trail, dt * (low ? 32 : 64), t);
+      if (c.turbo > 0 && c.speed > 0.3 && Math.random() < 30 * dt) {
+        const o = this.spark(c.x + rnd(-0.25, 0.25), c.y + rnd(-0.2, 0.2), rnd(0.15, 1), 0.05, rnd(0.2, 0.35)), { a } = this.bits;
+        a[o + VX] = -c.vx * 0.6; a[o + VY] = -c.vy * 0.6; a[o + FALL] = 0; a[o + COLOR] = 0xffd23f;
       }
     }
     if (this.partyT > 0) {
       const c = this.courier(v, this.winner);
       this.partyT -= dt;
       if (c && Math.random() < 34 * dt) this.confetti(c.x + rnd(-1.5, 1.5), c.y + rnd(-1.2, 1.2), rnd(2.4, 3.2), 0, 0, 0);
+    }
+  }
+
+  /** What a dash leaves behind, as picked in the menu (C.TRAILS). many: how many pieces this frame, on average. */
+  wake(c, trail, many, t) {
+    const { a } = this.bits, sx = c.vx || 1, sy = c.vy || 0, d = length(sx, sy) || 1, x = c.x - sx / d * 0.35, y = c.y - sy / d * 0.35;
+    for (let i = Math.floor(many + Math.random()); i > 0 && trail; i--) {
+      const px = x + rnd(-0.22, 0.22), py = y + rnd(-0.18, 0.18);
+      if (trail === 1) {
+        const o = this.bit(STAR + FACE, px, py, rnd(0.2, 1), 0.13, 0.13, Math.random() < 0.3 ? 0xffffff : YELLOW, rnd(0.35, 0.7));
+        a[o + GLOW] = 1; a[o + FALL] = 1.5; a[o + DRAG] = 3; this.shove(a, o, rnd(0, TAU), 0.7, 0.8);
+      } else if (trail === 2) {
+        const o = this.puff(px, py, rnd(0.2, 0.7), rnd(0.07, 0.16), rnd(0.5, 0.9), pick(BUBBLES)), p = this.puffs.a;
+        p[o + VH] = 1.4; p[o + DRAG] = 1.2; this.shove(p, o, rnd(0, TAU), 0.5, 0); i -= 0.5;
+      } else if (trail === 3) {
+        const o = this.puff(px, py, rnd(0.15, 0.5), rnd(0.14, 0.24), rnd(0.25, 0.42), SMOKE), p = this.puffs.a;
+        p[o + HOT] = 0.9; p[o + COOL] = 1.6; p[o + VH] = 2; p[o + DRAG] = 2; i -= 0.5;
+      } else if (trail === 4) {
+        const o = this.bit(SPLAT, px, py, rnd(0.3, 1.1), 0.09, 0.14, pick(PETALS), rnd(0.7, 1.2));
+        a[o + GLOW] = 0.5; a[o + FALL] = 2; a[o + DRAG] = 3; this.shove(a, o, rnd(0, TAU), 0.9, 0.8);
+      } else for (let k = 0; k < 6; k += 2) {
+        const n = (k + Math.floor(t * 60) % 2) % 6, off = (n - 2.5) * 0.12;
+        const o = this.bit(PEANUT + FACE, x - sy / d * off, y + sx / d * off, 0.35, 0.1, 0.1, RAINBOW[n], 0.45);
+        a[o + GLOW] = 0.9; a[o + FALL] = 0; i -= 0.4;
+      }
     }
   }
 
@@ -1045,6 +1082,21 @@ export class Fx {
       case EV.POP: if (this.seen(v, e.x, e.y)) this.unpack(e.x, e.y, this.paintOf(v, e.slot)); this.stars(e.by >= 0 ? this.courier(v, e.by) : null); break;
       case EV.RESTOCK: { const g = L.crates[e.crate]; if (this.seenBox(v, g.x, g.y)) this.dust(g.x, g.y, 6, 0.55, 1.2, 0.16, 0.32, CREAM); break; }
       case EV.BACK: if (vis) { this.hoop(e.x, e.y, 1.3, 0.4, 0.08, 0.4, PAPER); this.dust(e.x, e.y, 7, 0.3, 2.6, 0.22, 0.4, CREAM); } break;
+      case EV.POWER: {
+        const color = COINS[e.kind], icy = e.kind === C.POWER.FREEZE;
+        if (!this.seen(v, e.x, e.y)) break;
+        this.hoop(e.x, e.y, 0.3, icy ? C.FREEZE_R : 1.5, icy ? 0.16 : 0.1, icy ? 0.55 : 0.4, color); this.hoop(e.x, e.y, 0.2, icy ? C.FREEZE_R * 0.7 : 1, 0.07, 0.5, PAPER);
+        for (let i = 0; i < 12; i++) {
+          const o = this.bit((icy ? CARD : STAR) + FACE, e.x, e.y, 0.7, 0.13, 0.13, i % 3 ? color : 0xffffff, rnd(0.45, 0.7)), { a } = this.bits;
+          a[o + GLOW] = 0.9; a[o + DRAG] = 2.5; this.shove(a, o, (i / 12) * TAU, rnd(2, icy ? 8 : 4), rnd(1.5, 5));
+        }
+        for (const s of e.hit) { const q = this.courier(v, s); if (q && q.vis > 0.3) this.dust(q.x, q.y, 6, 0.3, 2, 0.16, 0.4, 0xd8f7ff); }
+        break;
+      }
+      case EV.BLOCK: if (vis) { // the bubble bursts
+        this.star(c.x, c.y, 1, 0.8, 0.14); this.hoop(c.x, c.y, 0.8, 1.7, 0.1, 0.35, COINS[1]);
+        for (let i = 0; i < 12; i++) { const o = this.bit(STREAK + BEAM, c.x, c.y, 0.8, 0.05, 0.08, i % 2 ? 0xffffff : COINS[1], 0.4), { a } = this.bits; a[o + GLOW] = 0.9; a[o + FALL] = 6; this.shove(a, o, (i / 12) * TAU, 5, rnd(0, 3)); }
+      } break;
       case EV.WIN:
         if (!c) break;
         this.winner = e.slot; this.partyT = 2.6;
